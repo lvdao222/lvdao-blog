@@ -1,0 +1,72 @@
+/* shadCN theme - https://ui.shadcn.com/themes */
+@layer base {
+  :root {
+    /* Neutrals lean toward the sakura hue so greys and the pink accent read as one palette. */
+    --background: 205 12% 99%;
+    --foreground: 208 10% 18%;
+
+    --card: 205 12% 99%;
+    --card-foreground: 208 12% 12%;
+
+    --popover: 205 12% 99%;
+    --popover-foreground: 208 12% 12%;
+
+    --primary: 200 77% 62%;
+    --primary-foreground: 200 100% 97.3%;
+
+    --secondary: 208 22% 95.5%;
+    --secondary-foreground: 208 12% 12%;
+
+    --muted: 208 22% 95.5%;
+    --muted-foreground: 208 6% 36%;
+
+    --accent: 208 30% 94.5%;
+    --accent-foreground: 208 12% 12%;
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 205 0% 98%;
+
+    --border: 208 16% 90%;
+    --input: 208 16% 90%;
+    --ring: 200 77.2% 49.8%;
+
+    --badge-primary: 208 49% 50%;
+
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    /* Night sakura: plum-indigo neutrals under an unchanged pink accent; text is kept below pure white to cut glare. */
+    --background: 216 18% 13%;
+    --foreground: 216 14% 93%;
+
+    --card: 216 18% 15%;
+    --card-foreground: 216 14% 93%;
+
+    --popover: 216 20% 16%;
+    --popover-foreground: 216 14% 93%;
+
+    --primary: 200 77% 70%;
+    --primary-foreground: 200 100% 97.3%;
+
+    --secondary: 216 16% 21%;
+    --secondary-foreground: 216 14% 96%;
+
+    --muted: 216 16% 21%;
+    --muted-foreground: 216 10% 68%;
+
+    --accent: 216 18% 23%;
+    --accent-foreground: 216 14% 96%;
+
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 0 85.7% 97.3%;
+
+    --border: 216 14% 25%;
+    --input: 216 14% 25%;
+    --ring: 200 77.2% 49.8%;
+
+    --badge-primary: 200 77% 70%;
+
+    --radius: 0.75rem;
+  }
+}

@@ -1,0 +1,54 @@
+/* 冬季飘雪配色 - 仅蓝白，当 .christmas 类在 html 上时生效（只在 12 月由 src/store/christmas.ts 开启） */
+
+/* 亮色模式：冰蓝 + 雪白 */
+.christmas:root {
+  --primary: 204 73% 56%;
+  --primary-foreground: 0 0% 100%;
+
+  /* 冬日专用颜色 */
+  --winter-ice: 204 73% 56%;
+  --winter-sky: 202 78% 71%;
+  --winter-frost: 200 80% 94%;
+  --winter-snow: 0 0% 100%;
+
+  /* 渐变背景：淡淡的雪白到冰蓝 */
+  --gradient-bg-start: #f7fcff;
+  --gradient-bg-end: #eaf5fd;
+  --gradient-header: linear-gradient(-225deg, #e3f3fd 0%, #f8fcff 100%);
+
+  /* 按钮渐变 */
+  --gradient-button: linear-gradient(-225deg, #7cc4f0 0%, #3a9ee0 100%);
+}
+
+/* 深色模式：夜空蓝 */
+.christmas.dark {
+  --primary: 202 78% 68%;
+  --primary-foreground: 210 40% 10%;
+
+  --winter-ice: 202 78% 68%;
+  --winter-sky: 200 80% 78%;
+  --winter-frost: 208 40% 22%;
+
+  --gradient-bg-start: #0d1520;
+  --gradient-bg-end: #0f1c2a;
+  --gradient-header: linear-gradient(-225deg, #12263a 0%, #0e1a27 100%);
+
+  --gradient-button: linear-gradient(-225deg, #6cc6f2 0%, #2f86c8 100%);
+}
+
+/* 冬日工具类 */
+.christmas .text-winter-ice {
+  color: hsl(var(--winter-ice));
+}
+
+.christmas .text-winter-sky {
+  color: hsl(var(--winter-sky));
+}
+
+.christmas .bg-winter-frost {
+  background-color: hsl(var(--winter-frost));
+}
+
+.christmas .bg-winter-snow {
+  background-color: hsl(var(--winter-snow));
+}

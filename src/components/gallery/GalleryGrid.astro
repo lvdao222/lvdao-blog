@@ -1,0 +1,262 @@
+---
+/**
+ * Justified photo grid. Clicking a tile opens the theme's shared image lightbox
+ * (`open-image-lightbox` → ImageLightbox) with the full-size files; without JS the
+ * tile is a plain link to the full image.
+ */
+import type { GalleryImage } from './images';
+
+interface Props {
+  images: GalleryImage[];
+}
+
+const { images } = Astro.props;
+---
+
+<nya-gallery class="nya-gallery">
+  <p class="nya-gallery__intro">
+    <span>这里收着猫羽雫的小画册喵～ 点一下就能看大图</span>
+    <span class="nya-gallery__hint">←/→ 翻页，Esc 关掉</span>
+    <span class="nya-gallery__hint-touch">左右滑动翻页</span>
+    <span class="nya-gallery__count">共 {images.length} 张</span>
+  </p>
+  <div class="nya-gallery__grid">
+    {
+      images.map((image, index) => (
+        <a
+          href={image.src}
+          class="nya-gallery__item"
+          data-gallery-item
+          data-width={image.width}
+          data-height={image.height}
+          data-alt={image.alt}
+          aria-label={`查看大图：${image.alt}`}
+          style={`--w:${image.thumbWidth};--h:${image.thumbHeight};--ratio:${(image.thumbWidth / image.thumbHeight).toFixed(4)}`}
+        >
+          <img
+            src={image.thumb}
+            alt={image.alt}
+            width={image.thumbWidth}
+            height={image.thumbHeight}
+            loading={index < 4 ? 'eager' : 'lazy'}
+            decoding="async"
+            draggable="false"
+          />
+        </a>
+      ))
+    }
+  </div>
+</nya-gallery>
+
+<script>
+  import { containBox } from '@lib/lightbox-flip';
+  import { $activeModal, type ImageLightboxData } from '@store/modal';
+
+  class NyaGallery extends HTMLElement {
+    #controller?: AbortController;
+    #unsubscribe?: () => void;
+    #preloaded = new Set<string>();
+
+    connectedCallback() {
+      this.#controller = new AbortController();
+      this.addEventListener('click', (event) => this.#handleClick(event), { signal: this.#controller.signal });
+      this.#unsubscribe = $activeModal.subscribe((modal) => {
+        if (modal.type !== 'imageLightbox' || !modal.data) return;
+        this.#preloadAround((modal.data as ImageLightboxData).src);
+      });
+    }
+
+    disconnectedCallback() {
+      this.#controller?.abort();
+      this.#unsubscribe?.();
+    }
+
+    #links(): HTMLAnchorElement[] {
+      return Array.from(this.querySelectorAll<HTMLAnchorElement>('a[data-gallery-item]'));
+    }
+
+    #handleClick(event: MouseEvent) {
+      const link = (event.target as Element | null)?.closest<HTMLAnchorElement>('a[data-gallery-item]');
+      if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      // The shared lightbox only mounts with article viewers; otherwise fall back to the plain link.
+      if (!document.querySelector('[data-article-viewers]')) return;
+      event.preventDefault();
+
+      const links = this.#links();
+      const images = links.map((item) => {
+        const naturalWidth = Number(item.dataset.width);
+        const naturalHeight = Number(item.dataset.height);
+        const rect = (item.querySelector('img') ?? item).getBoundingClientRect();
+        const box = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+        return {
+          src: item.getAttribute('href') ?? '',
+          alt: item.dataset.alt ?? '',
+          origin: { box: containBox(box, naturalWidth, naturalHeight), naturalWidth, naturalHeight },
+        };
+      });
+      const currentIndex = Math.max(0, links.indexOf(link));
+      const current = images[currentIndex];
+      window.dispatchEvent(
+        new CustomEvent<ImageLightboxData>('open-image-lightbox', {
+          detail: { src: current.src, alt: current.alt, images, currentIndex },
+        }),
+      );
+    }
+
+    #preloadAround(src: string) {
+      const sources = this.#links().map((item) => item.getAttribute('href') ?? '');
+      const index = sources.indexOf(src);
+      if (index === -1) return;
+      for (const offset of [1, -1, 2]) {
+        const neighbor = sources[index + offset];
+        if (!neighbor || this.#preloaded.has(neighbor)) continue;
+        this.#preloaded.add(neighbor);
+        const image = new Image();
+        image.decoding = 'async';
+        image.src = neighbor;
+      }
+    }
+  }
+
+  if (!customElements.get('nya-gallery')) {
+    customElements.define('nya-gallery', NyaGallery);
+  }
+</script>
+
+<style>
+  .nya-gallery {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    --nya-primary: #3a9ee0;
+    --nya-light: #6cc6f2;
+    --nya-row: 150px;
+  }
+
+  .nya-gallery__intro {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    font-size: 0.95rem;
+    line-height: 1.7;
+  }
+
+  .nya-gallery__hint,
+  .nya-gallery__hint-touch {
+    font-size: 0.85rem;
+    opacity: 0.65;
+  }
+
+  .nya-gallery__hint-touch {
+    display: none;
+  }
+
+  @media (pointer: coarse) {
+    .nya-gallery__hint {
+      display: none;
+    }
+
+    .nya-gallery__hint-touch {
+      display: inline;
+    }
+  }
+
+  .nya-gallery__count {
+    margin-left: auto;
+    border-radius: 999px;
+    padding: 0.1rem 0.7rem;
+    font-size: 0.8rem;
+    color: var(--nya-primary);
+    background: color-mix(in srgb, var(--nya-light) 18%, transparent);
+    border: 1px solid color-mix(in srgb, var(--nya-light) 45%, transparent);
+  }
+
+  .nya-gallery__grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  /* Keep the last row near its natural height instead of stretching a lone image full-width. */
+  .nya-gallery__grid::after {
+    content: '';
+    flex-grow: 999;
+    flex-basis: 0;
+  }
+
+  .nya-gallery__item {
+    position: relative;
+    display: block;
+    min-width: 0;
+    flex-grow: var(--ratio);
+    flex-basis: calc(var(--ratio) * var(--nya-row));
+    aspect-ratio: var(--w) / var(--h);
+    overflow: hidden;
+    border-radius: 0.75rem;
+    background: color-mix(in srgb, var(--nya-light) 16%, transparent);
+    box-shadow: 0 2px 10px color-mix(in srgb, var(--nya-primary) 14%, transparent);
+    cursor: zoom-in;
+    transition:
+      transform 0.25s ease,
+      box-shadow 0.25s ease;
+  }
+
+  .nya-gallery__item img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    object-fit: cover;
+    transition: transform 0.4s ease;
+  }
+
+  .nya-gallery__item:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 22px color-mix(in srgb, var(--nya-primary) 28%, transparent);
+  }
+
+  .nya-gallery__item:hover img {
+    transform: scale(1.04);
+  }
+
+  .nya-gallery__item:focus-visible {
+    outline: 3px solid var(--nya-primary);
+    outline-offset: 2px;
+  }
+
+  @media (min-width: 768px) {
+    .nya-gallery {
+      --nya-row: 190px;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .nya-gallery {
+      --nya-row: 220px;
+    }
+  }
+
+  :global(html[data-motion='reduced']) .nya-gallery__item,
+  :global(html[data-motion='reduced']) .nya-gallery__item img {
+    transition: none;
+  }
+
+  :global(html[data-motion='reduced']) .nya-gallery__item:hover,
+  :global(html[data-motion='reduced']) .nya-gallery__item:hover img {
+    transform: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nya-gallery__item,
+    .nya-gallery__item img {
+      transition: none;
+    }
+
+    .nya-gallery__item:hover,
+    .nya-gallery__item:hover img {
+      transform: none;
+    }
+  }
+</style>

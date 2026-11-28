@@ -1,0 +1,387 @@
+---
+import HomeSider from '@components/layout/HomeSider.astro';
+import Cover from '@components/ui/cover/Cover.astro';
+import Layout from '@layouts/Layout.astro';
+import TwoColumnLayout from '@layouts/TwoColumnLayout.astro';
+import { PAW_SHAPE } from '@lib/sakura/burst-shapes';
+import { Icon } from 'astro-icon/components';
+import { defaultLocale, getHtmlLang, localeList, localizedPath, t } from '@/i18n';
+
+// Static hosts serve a single /404.html for every unknown URL, so this page cannot be
+// pre-rendered per locale. It ships the default locale and re-localizes itself from
+// the requested pathname on load (see the inline script at the end of the template).
+const locale = defaultLocale;
+const title = `404 - ${t(locale, 'notFound.title')}`;
+const description = t(locale, 'notFound.description');
+
+const localeCopy = Object.fromEntries(
+  localeList.map((loc) => [
+    loc,
+    {
+      htmlLang: getHtmlLang(loc),
+      title: `404 - ${t(loc, 'notFound.title')}`,
+      heading: t(loc, 'notFound.title'),
+      message: t(loc, 'notFound.message'),
+      backHome: t(loc, 'notFound.backHome'),
+      browseArchives: t(loc, 'notFound.browseArchives'),
+      homeHref: localizedPath('/', loc),
+      archivesHref: localizedPath('/archives', loc),
+    },
+  ]),
+);
+
+// A short trail of paw prints wandering off the page: where Shizuku got lost.
+const pawTrail = [
+  { x: 6, y: 78, r: 70 },
+  { x: 17, y: 70, r: 55 },
+  { x: 27, y: 80, r: 75 },
+  { x: 38, y: 71, r: 60 },
+  { x: 74, y: 84, r: 110 },
+  { x: 86, y: 76, r: 95 },
+];
+---
+
+<Layout locale={locale} title={title} description={description}>
+  <TwoColumnLayout>
+    <Cover slot="cover" title="404" />
+    <HomeSider slot="sider" />
+    <section class="lost-page" style={{ '--paw-mask': PAW_SHAPE.mask }} aria-labelledby="lost-heading">
+      <div class="lost-stage" aria-hidden="true">
+        <span class="lost-glow"></span>
+        {pawTrail.map((paw, index) => (
+          <span class="lost-paw" style={{ left: `${paw.x}%`, top: `${paw.y}%`, '--r': `${paw.r}deg`, '--i': index }} />
+        ))}
+        <span class="lost-drop lost-drop-a"></span>
+        <span class="lost-drop lost-drop-b"></span>
+        <span class="lost-drop lost-drop-c"></span>
+        <span class="lost-question">?</span>
+        <img class="lost-chibi" src="/img/chibi.webp" alt="" width="320" height="320" decoding="async" />
+        <span class="lost-shadow"></span>
+      </div>
+
+      <p class="lost-code" aria-hidden="true">404</p>
+      <h1 id="lost-heading" class="lost-heading font-chill-round" data-nf-text="heading">{t(locale, 'notFound.title')}</h1>
+      <p class="lost-message" data-nf-text="message">{t(locale, 'notFound.message')}</p>
+
+      <div class="lost-actions">
+        <a href={localizedPath('/', locale)} class="lost-btn lost-btn-primary" data-nf-link="home">
+          <Icon name="fa6-solid:house-chimney" />
+          <span data-nf-text="backHome">{t(locale, 'notFound.backHome')}</span>
+        </a>
+        <a href={localizedPath('/archives', locale)} class="lost-btn lost-btn-ghost" data-nf-link="archives">
+          <Icon name="ri:archive-2-fill" />
+          <span data-nf-text="browseArchives">{t(locale, 'notFound.browseArchives')}</span>
+        </a>
+      </div>
+    </section>
+
+  <script is:inline define:vars={{ localeCopy, defaultLocale }}>
+    // The single pre-rendered 404.html must serve every locale, so resolve the locale
+    // from the requested pathname and swap in the matching copy.
+    (function () {
+      function localize() {
+        var segment = window.location.pathname.split('/').filter(Boolean)[0];
+        var copy = localeCopy[segment && segment !== defaultLocale ? segment : defaultLocale];
+        if (!copy) return;
+        document.title = copy.title;
+        document.documentElement.lang = copy.htmlLang;
+        for (var node of document.querySelectorAll('[data-nf-text]')) {
+          node.textContent = copy[node.dataset.nfText];
+        }
+        for (var link of document.querySelectorAll('[data-nf-link]')) {
+          link.setAttribute('href', copy[link.dataset.nfLink + 'Href']);
+        }
+      }
+
+      localize();
+      document.addEventListener('astro:page-load', localize);
+    })();
+  </script>
+
+<style>
+  .lost-page {
+    --lost-primary: #3a9ee0;
+    --lost-light: #6cc6f2;
+    --lost-soft: #7cc4f0;
+    --lost-ink: #2b4a63;
+    --lost-muted: #5f7d93;
+    --lost-surface: rgba(255, 255, 255, 0.82);
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 2rem 1rem 3rem;
+    text-align: center;
+    overflow: hidden;
+  }
+
+  :global(.dark) .lost-page {
+    --lost-primary: #6cc6f2;
+    --lost-ink: #dcefff;
+    --lost-muted: #9fb9cc;
+    --lost-surface: rgba(20, 34, 48, 0.75);
+  }
+
+  .lost-stage {
+    position: relative;
+    width: min(320px, 78vw);
+    aspect-ratio: 1.15;
+  }
+
+  .lost-glow {
+    position: absolute;
+    inset: 12% 16% 10%;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(124, 196, 240, 0.35), rgba(124, 196, 240, 0) 70%);
+  }
+
+  .lost-chibi {
+    position: absolute;
+    left: 50%;
+    top: 6%;
+    width: 62%;
+    height: auto;
+    translate: -50% 0;
+    filter: drop-shadow(0 10px 18px rgba(58, 158, 224, 0.25));
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+
+  .lost-shadow {
+    position: absolute;
+    left: 50%;
+    bottom: 9%;
+    width: 38%;
+    height: 6%;
+    translate: -50% 0;
+    border-radius: 50%;
+    background: rgba(58, 158, 224, 0.18);
+  }
+
+  .lost-paw {
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    background: var(--lost-soft);
+    opacity: 0.45;
+    mask: var(--paw-mask) center / contain no-repeat;
+    rotate: var(--r);
+  }
+
+  .lost-drop {
+    position: absolute;
+    width: 12px;
+    height: 15px;
+    border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+    background: radial-gradient(circle at 40% 68%, #fff 0 18%, #a6dbf8 48%, #3a9ee0);
+    rotate: 180deg;
+    opacity: 0.85;
+  }
+
+  .lost-drop-a {
+    left: 18%;
+    top: 14%;
+  }
+
+  .lost-drop-b {
+    right: 16%;
+    top: 26%;
+    scale: 0.75;
+  }
+
+  .lost-drop-c {
+    right: 26%;
+    top: 6%;
+    scale: 0.55;
+  }
+
+  .lost-question {
+    position: absolute;
+    right: 14%;
+    top: 2%;
+    color: var(--lost-primary);
+    font-size: 2.25rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .lost-code {
+    margin: 0;
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.5em;
+    color: var(--lost-light);
+  }
+
+  .lost-heading {
+    margin: 0;
+    font-size: clamp(1.75rem, 4vw, 2.25rem);
+    font-weight: 700;
+    color: var(--lost-primary);
+  }
+
+  .lost-message {
+    max-width: 28rem;
+    margin: 0;
+    color: var(--lost-muted);
+    line-height: 1.8;
+  }
+
+  .lost-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+  }
+
+  .lost-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.65rem 1.4rem;
+    border-radius: 999px;
+    font-weight: 600;
+    text-decoration: none;
+    transition:
+      transform 0.2s ease,
+      box-shadow 0.2s ease,
+      background-color 0.2s ease;
+  }
+
+  .lost-btn-primary {
+    color: #fff;
+    background: linear-gradient(135deg, #6cc6f2, #3a9ee0);
+    box-shadow: 0 6px 16px rgba(58, 158, 224, 0.35);
+  }
+
+  .lost-btn-ghost {
+    color: var(--lost-primary);
+    background: var(--lost-surface);
+    border: 1px solid rgba(58, 158, 224, 0.35);
+  }
+
+  .lost-btn:hover {
+    transform: translateY(-2px);
+  }
+
+  .lost-btn-primary:hover {
+    box-shadow: 0 10px 22px rgba(58, 158, 224, 0.45);
+  }
+
+  .lost-btn-ghost:hover {
+    background: rgba(124, 196, 240, 0.16);
+  }
+
+  .lost-btn:focus-visible {
+    outline: 3px solid rgba(58, 158, 224, 0.5);
+    outline-offset: 2px;
+  }
+
+  /* Motion: only at the lively/subtle motion levels, never when the OS asks for reduced motion. */
+  @media (prefers-reduced-motion: no-preference) {
+    :global(html:is([data-motion='lively'], [data-motion='subtle'])) .lost-chibi {
+      animation: lost-float 3.6s ease-in-out infinite;
+    }
+
+    :global(html:is([data-motion='lively'], [data-motion='subtle'])) .lost-shadow {
+      animation: lost-shadow 3.6s ease-in-out infinite;
+    }
+
+    :global(html:is([data-motion='lively'], [data-motion='subtle'])) .lost-question {
+      animation: lost-tilt 2.4s ease-in-out infinite;
+    }
+
+    :global(html[data-motion='lively']) .lost-paw {
+      animation: lost-step 4.8s ease-in-out infinite;
+      animation-delay: calc(var(--i) * 0.35s);
+    }
+
+    :global(html[data-motion='lively']) .lost-drop {
+      animation: lost-drip 3s ease-in-out infinite;
+    }
+
+    :global(html[data-motion='lively']) .lost-drop-b {
+      animation-delay: -1s;
+    }
+
+    :global(html[data-motion='lively']) .lost-drop-c {
+      animation-delay: -2s;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lost-btn {
+      transition: none;
+    }
+
+    .lost-btn:hover {
+      transform: none;
+    }
+  }
+
+  :global(html[data-motion='reduced']) .lost-btn {
+    transition: none;
+  }
+
+  :global(html[data-motion='reduced']) .lost-btn:hover {
+    transform: none;
+  }
+
+  @keyframes lost-float {
+    0%,
+    100% {
+      transform: translateY(0) rotate(-2deg);
+    }
+    50% {
+      transform: translateY(-10px) rotate(2deg);
+    }
+  }
+
+  @keyframes lost-shadow {
+    0%,
+    100% {
+      transform: scaleX(1);
+      opacity: 1;
+    }
+    50% {
+      transform: scaleX(0.8);
+      opacity: 0.6;
+    }
+  }
+
+  @keyframes lost-tilt {
+    0%,
+    100% {
+      transform: rotate(-10deg);
+    }
+    50% {
+      transform: rotate(12deg) translateY(-3px);
+    }
+  }
+
+  @keyframes lost-step {
+    0%,
+    100% {
+      opacity: 0.15;
+    }
+    30%,
+    60% {
+      opacity: 0.6;
+    }
+  }
+
+  @keyframes lost-drip {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(6px);
+    }
+  }
+</style>
+  </TwoColumnLayout>
+</Layout>
