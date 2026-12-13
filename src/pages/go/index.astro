@@ -1,0 +1,676 @@
+---
+import { siteConfig, socialConfig } from '@constants/site-config';
+import Layout from '@layouts/Layout.astro';
+import { Icon } from 'astro-icon/components';
+
+const title = `前往链接 | ${siteConfig.title}`;
+const titleEn = `Links | ${siteConfig.title}`;
+const description = '完成人机验证后前往滤叨的 Telegram 频道、群组或账号，邮箱、GitHub 和 RSS 也都在这里。';
+
+// Turnstile site keys are public by design: they are bound to the allowed
+// hostnames in the Cloudflare dashboard. The secret lives in Pages env vars.
+const TURNSTILE_SITE_KEY = '0x4AAAAAAGkQ4BC-WRWkBMIu';
+
+// Card copy per platform. Order, icons, colours and URLs come from `social` in
+// config/site.yaml, so this page always mirrors the sidebar row.
+const copy: Record<string, { en: string; zhHint: string; enHint: string }> = {
+  email: { en: 'Email', zhHint: '去信件中转站 · 不用验证', enHint: 'Through the mail relay · no check needed' },
+  telegramChannel: {
+    en: 'Telegram Channel',
+    zhHint: '滤叨的频道 · 日常备份与碎碎念',
+    enHint: 'Lvdao’s channel · daily backups and ramblings',
+  },
+  github: { en: 'GitHub', zhHint: '滤叨的代码和项目', enHint: 'Lvdao’s code and projects' },
+  telegramGroup: { en: 'Telegram Group', zhHint: '进来一起聊天喵～', enHint: 'Come chat with us, nya~' },
+  telegram: { en: 'lvdao', zhHint: '直接私聊滤叨', enHint: 'Message Lvdao directly' },
+  rss: { en: 'RSS', zhHint: '订阅博客更新', enHint: 'Subscribe to blog updates' },
+};
+
+const GATE_PREFIX = '/go/?to=';
+
+const cards = Object.entries(socialConfig).map(([key, config]) => {
+  const meta = copy[key];
+  const label = config.label ?? key;
+  // `/go/?to=<target>` entries are the Telegram links hidden behind the captcha.
+  const gate = config.url.startsWith(GATE_PREFIX) ? config.url.slice(GATE_PREFIX.length) : undefined;
+  return {
+    key,
+    url: config.url,
+    icon: config.icon,
+    color: config.color ?? '#3a9ee0',
+    label,
+    labelEn: meta?.en ?? label,
+    hint: meta?.zhHint ?? '',
+    hintEn: meta?.enHint ?? meta?.zhHint ?? '',
+    gate,
+    external: /^https?:/i.test(config.url),
+  };
+});
+
+const cardText = (lang: 'zh' | 'en') =>
+  Object.fromEntries(
+    cards.flatMap((card) => [
+      [`label.${card.key}`, lang === 'zh' ? card.label : card.labelEn],
+      [`hint.${card.key}`, lang === 'zh' ? card.hint : card.hintEn],
+    ]),
+  );
+
+const i18n = {
+  zh: {
+    title,
+    kicker: '猫咪检查站',
+    heading: '要出门啦，先确认一下是不是本人喵',
+    message: '雫在门口拦了一下：点一下下面的验证框，通过后就能拿到入口。',
+    networkHint: '验证依赖 Cloudflare，部分地区需要代理才能加载。',
+    footnote: '邮箱、GitHub 和 RSS 不用验证，直接点就好。',
+    langLabel: 'English',
+    langAria: 'Switch to English',
+    needVerify: '先点一下上面的验证框喵～',
+    busy: '正在确认…',
+    captchaFail: '验证没通过，再点一次验证框试试。',
+    unavailable: '暂时打不开，稍后再试。',
+    unlocked: '验证通过，点下面任意一张卡片出发喵～',
+    ready: '验证通过，选一个入口吧喵～',
+    network: '网络开小差了，稍后再试。',
+    expired: '验证过期了，再点一次验证框。',
+    widgetError: '验证组件加载失败，检查网络后再试。',
+    fallback: '验证组件加载失败。可能是网络受限，换网络或稍后再试。',
+    ...cardText('zh'),
+  },
+  en: {
+    title: titleEn,
+    kicker: 'CAT CHECKPOINT',
+    heading: 'Heading out? Let’s make sure it’s really you, nya',
+    message: 'Shizuku stopped you at the door: tick the box below to unlock the links.',
+    networkHint: 'Verification relies on Cloudflare and may need a proxy in some regions.',
+    footnote: 'Email, GitHub and RSS need no check. Just click.',
+    langLabel: '中文',
+    langAria: '切换到中文',
+    needVerify: 'Tick the verification box above first, nya~',
+    busy: 'Checking…',
+    captchaFail: 'Verification didn’t pass. Try the box again.',
+    unavailable: 'Can’t open it right now. Try again later.',
+    unlocked: 'Verified! Pick any card below, nya~',
+    ready: 'Verified! Pick a door, nya~',
+    network: 'Network hiccup. Try again later.',
+    expired: 'Verification expired. Tick the box again.',
+    widgetError: 'The verification widget failed to load. Check your network and retry.',
+    fallback: 'The verification widget failed to load. Your network may be restricted; try another network or come back later.',
+    ...cardText('en'),
+  },
+};
+---
+
+<Layout locale="zh" title={title} description={description} robots="noindex, nofollow" rssFeeds={[]} includeLocaleAlternates={false}>
+  <section class="go-page" data-go-page aria-labelledby="go-heading">
+    <div class="go-stage" aria-hidden="true">
+      <span class="go-glow"></span>
+      <img class="go-chibi" src="/img/chibi.webp" alt="" width="320" height="320" decoding="async" />
+      <span class="go-shadow"></span>
+    </div>
+
+    <button type="button" class="go-lang" data-go-lang aria-label="Switch to English">
+      <Icon name="ri:translate-2" aria-hidden="true" />
+      <span data-go-lang-label>English</span>
+    </button>
+
+    <p class="go-kicker" data-i18n="kicker">{i18n.zh.kicker}</p>
+    <h1 id="go-heading" class="go-heading font-chill-round" data-i18n="heading">{i18n.zh.heading}</h1>
+    <p class="go-message" data-i18n="message">{i18n.zh.message}</p>
+
+    <div class="go-verify" data-go-verify>
+      <div class="go-turnstile" data-go-turnstile></div>
+      <p class="go-status" data-go-status role="status" aria-live="polite"></p>
+      <p class="go-network-hint" data-go-network-hint data-i18n="networkHint" hidden>{i18n.zh.networkHint}</p>
+    </div>
+
+    <ul class="go-targets" data-go-targets>
+      {
+        cards.map((card) => (
+          <li>
+            <a
+              class="go-target"
+              href={card.url}
+              data-target={card.gate}
+              data-platform={card.key}
+              data-state={card.gate ? 'locked' : 'ready'}
+              target={card.external ? '_blank' : undefined}
+              rel={card.external ? 'noopener noreferrer' : undefined}
+              style={`--target-color: ${card.color}`}
+            >
+              <span class="go-target-icon" aria-hidden="true">
+                <Icon name={card.icon} />
+              </span>
+              <span class="go-target-body">
+                <span class="go-target-label" data-i18n={`label.${card.key}`}>{card.label}</span>
+                {card.hint && (
+                  <span class="go-target-hint" data-i18n={`hint.${card.key}`}>
+                    {card.hint}
+                  </span>
+                )}
+              </span>
+              <span class="go-target-arrow" aria-hidden="true">
+                <Icon name="ri:arrow-right-line" />
+              </span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+
+    <p class="go-footnote" data-i18n="footnote">{i18n.zh.footnote}</p>
+  </section>
+<script define:vars={{ turnstileSiteKey: TURNSTILE_SITE_KEY, i18n }}>
+  (() => {
+    const LANG_KEY = 'go-lang';
+
+    const init = () => {
+      const root = document.querySelector('[data-go-page]');
+      if (!root || root.dataset.goReady) return;
+      root.dataset.goReady = '1';
+
+      const turnstileBox = root.querySelector('[data-go-turnstile]');
+      const statusEl = root.querySelector('[data-go-status]');
+      const langBtn = root.querySelector('[data-go-lang]');
+      const langLabel = root.querySelector('[data-go-lang-label]');
+      // Only the captcha-gated cards carry data-target; email / GitHub / RSS are plain links.
+      const gateEls = [...root.querySelectorAll('[data-go-targets] [data-target]')];
+
+      const zhTitle = document.title;
+      const zhHtmlLang = document.documentElement.lang || 'zh-CN';
+
+      let lang = 'zh';
+      let statusKey = '';
+      let token = '';
+      let widgetId = null;
+      let pending = null;
+      let fallbackTimer = null;
+
+      const t = (key) => i18n[lang]?.[key] ?? i18n.zh[key] ?? '';
+
+      const detectLang = () => {
+        try {
+          const saved = localStorage.getItem(LANG_KEY);
+          if (saved === 'zh' || saved === 'en') return saved;
+        } catch {}
+        const preferred = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+        return preferred.toLowerCase().startsWith('zh') ? 'zh' : 'en';
+      };
+
+      const applyLang = (next) => {
+        lang = next === 'en' ? 'en' : 'zh';
+        document.documentElement.lang = lang === 'zh' ? zhHtmlLang : 'en';
+        document.title = lang === 'zh' ? zhTitle : t('title');
+        for (const el of root.querySelectorAll('[data-i18n]')) {
+          el.textContent = t(el.dataset.i18n);
+        }
+        if (langLabel) langLabel.textContent = t('langLabel');
+        if (langBtn) langBtn.setAttribute('aria-label', t('langAria'));
+        if (statusEl && statusKey) statusEl.textContent = t(statusKey);
+      };
+
+      const setStatus = (key, tone) => {
+        statusKey = key || '';
+        if (!statusEl) return;
+        statusEl.textContent = statusKey ? t(statusKey) : '';
+        statusEl.dataset.tone = tone || '';
+      };
+
+      const setLocked = (locked) => {
+        for (const el of gateEls) {
+          if (!el.dataset.unlocked) el.dataset.state = locked ? 'locked' : 'ready';
+        }
+      };
+
+      const unlock = (el, url) => {
+        el.href = url;
+        el.target = '_blank';
+        el.rel = 'noopener noreferrer';
+        el.dataset.unlocked = '1';
+        el.dataset.state = 'ready';
+      };
+
+      const verifyTarget = async (el) => {
+        if (pending) return;
+        if (!token) {
+          setStatus('needVerify', 'warn');
+          return;
+        }
+
+        pending = el;
+        el.dataset.state = 'loading';
+        setStatus('busy', 'busy');
+
+        try {
+          const res = await fetch('/go/verify', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ token, target: el.dataset.target }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.url) {
+            setStatus(data.error === 'captcha' ? 'captchaFail' : 'unavailable', 'error');
+            el.dataset.state = 'locked';
+            return;
+          }
+
+          for (const item of gateEls) {
+            if (item.dataset.unlocked) continue;
+            const url = data.urls?.[item.dataset.target] || (item === el ? data.url : '');
+            if (url) unlock(item, url);
+          }
+          setStatus('unlocked', 'ok');
+        } catch {
+          setStatus('network', 'error');
+          el.dataset.state = 'locked';
+        } finally {
+          pending = null;
+        }
+      };
+
+      for (const el of gateEls) {
+        el.addEventListener('click', (event) => {
+          // Once unlocked the card is a real link to Telegram; let the browser open it.
+          if (el.dataset.unlocked) return;
+          event.preventDefault();
+          verifyTarget(el);
+        });
+      }
+
+      langBtn?.addEventListener('click', () => {
+        const next = lang === 'zh' ? 'en' : 'zh';
+        try {
+          localStorage.setItem(LANG_KEY, next);
+        } catch {}
+        applyLang(next);
+      });
+
+      const suggested = new URLSearchParams(location.search).get('to');
+      const suggestedEl = gateEls.find((el) => el.dataset.target === suggested);
+      if (suggestedEl) {
+        suggestedEl.dataset.suggested = '1';
+        suggestedEl.scrollIntoView({ block: 'nearest' });
+      }
+
+      const render = () => {
+        if (!window.turnstile || !turnstileBox || widgetId !== null) return;
+        widgetId = window.turnstile.render(turnstileBox, {
+          sitekey: turnstileSiteKey,
+          theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
+          language: lang === 'zh' ? 'zh-cn' : 'en',
+          callback: (value) => {
+            token = value;
+            setLocked(false);
+            setStatus('ready', 'ok');
+          },
+          'expired-callback': () => {
+            token = '';
+            setLocked(true);
+            setStatus('expired', 'warn');
+          },
+          'error-callback': () => {
+            token = '';
+            setLocked(true);
+            setStatus('widgetError', 'error');
+          },
+        });
+      };
+
+      const showNetworkFallback = () => {
+        setStatus('fallback', 'error');
+        const hint = root.querySelector('[data-go-network-hint]');
+        if (hint) hint.hidden = false;
+      };
+
+      const loadScript = () => {
+        const existing = document.querySelector('script[data-go-turnstile-api]');
+        if (existing) {
+          existing.addEventListener('load', render, { once: true });
+          render();
+          return;
+        }
+        const script = document.createElement('script');
+        script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+        script.async = true;
+        script.defer = true;
+        script.dataset.goTurnstileApi = '1';
+        script.onload = () => {
+          if (fallbackTimer) clearTimeout(fallbackTimer);
+          render();
+        };
+        script.onerror = () => showNetworkFallback();
+        document.head.appendChild(script);
+
+        // Some networks silently drop challenges.cloudflare.com instead of failing,
+        // which would leave the visitor staring at an empty box forever.
+        fallbackTimer = setTimeout(() => {
+          if (widgetId === null) showNetworkFallback();
+        }, 8000);
+      };
+
+      applyLang(detectLang());
+      setLocked(true);
+      loadScript();
+    };
+
+    if (document.readyState !== 'loading') init();
+    document.addEventListener('astro:page-load', init);
+  })();
+</script>
+
+</Layout>
+
+<style>
+  .go-page {
+    --go-primary: #3a9ee0;
+    --go-light: #6cc6f2;
+    --go-ink: #2b4a63;
+    --go-muted: #5f7d93;
+    --go-surface: rgba(255, 255, 255, 0.84);
+    --go-border: rgba(58, 158, 224, 0.22);
+
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    max-width: 46rem;
+    margin: 0 auto;
+    padding: 2rem 1.25rem 3.5rem;
+    text-align: center;
+    overflow: hidden;
+  }
+
+  :global(.dark) .go-page {
+    --go-primary: #6cc6f2;
+    --go-ink: #dcefff;
+    --go-muted: #9fb9cc;
+    --go-surface: rgba(20, 34, 48, 0.76);
+    --go-border: rgba(108, 198, 242, 0.28);
+  }
+
+  .go-lang {
+    /* Sits in normal flow below the chibi: the fixed site header covers the top of the page. */
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.35rem 0.85rem;
+    border: 1px solid var(--go-border);
+    border-radius: 999px;
+    background: var(--go-surface);
+    color: var(--go-primary);
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.4;
+    cursor: pointer;
+    transition:
+      border-color 0.2s ease,
+      box-shadow 0.2s ease,
+      transform 0.2s ease;
+  }
+
+  .go-lang:hover {
+    transform: translateY(-1px);
+    border-color: var(--go-primary);
+    box-shadow: 0 6px 16px rgba(58, 158, 224, 0.18);
+  }
+
+  .go-lang:focus-visible {
+    outline: 3px solid rgba(58, 158, 224, 0.5);
+    outline-offset: 2px;
+  }
+
+  .go-stage {
+    position: relative;
+    width: min(230px, 58vw);
+    aspect-ratio: 1.1;
+  }
+
+  .go-glow {
+    position: absolute;
+    inset: 14% 14% 10%;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(124, 196, 240, 0.4), rgba(124, 196, 240, 0) 70%);
+  }
+
+  .go-chibi {
+    position: absolute;
+    left: 50%;
+    top: 4%;
+    width: 66%;
+    height: auto;
+    translate: -50% 0;
+    filter: drop-shadow(0 10px 18px rgba(58, 158, 224, 0.25));
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+
+  .go-shadow {
+    position: absolute;
+    left: 50%;
+    bottom: 8%;
+    width: 40%;
+    height: 5%;
+    translate: -50% 0;
+    border-radius: 50%;
+    background: rgba(58, 158, 224, 0.18);
+  }
+
+  .go-kicker {
+    margin: 0;
+    color: var(--go-light);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.42em;
+  }
+
+  :global(html[lang='en']) .go-kicker {
+    letter-spacing: 0.24em;
+  }
+
+  .go-heading {
+    margin: 0;
+    color: var(--go-primary);
+    font-size: clamp(1.5rem, 4vw, 2rem);
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  .go-message {
+    max-width: 30rem;
+    margin: 0;
+    color: var(--go-muted);
+    line-height: 1.8;
+  }
+
+  .go-verify {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 5.5rem;
+    margin-top: 0.5rem;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid var(--go-border);
+    border-radius: 1.25rem;
+    background: var(--go-surface);
+    box-shadow: 0 10px 26px rgba(58, 158, 224, 0.14);
+  }
+
+  .go-turnstile {
+    min-height: 65px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .go-status {
+    min-height: 1.2em;
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--go-muted);
+  }
+
+  .go-status[data-tone='ok'] {
+    color: #1f9d63;
+  }
+
+  .go-status[data-tone='warn'] {
+    color: #c98a1b;
+  }
+
+  .go-status[data-tone='error'] {
+    color: #d9534f;
+  }
+
+  .go-network-hint {
+    margin: 0;
+    color: var(--go-muted);
+    font-size: 0.78rem;
+    line-height: 1.6;
+  }
+
+  .go-targets {
+    display: grid;
+    gap: 0.7rem;
+    width: 100%;
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .go-target {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--go-border);
+    border-radius: 1.1rem;
+    background: var(--go-surface);
+    color: inherit;
+    text-align: start;
+    text-decoration: none;
+    cursor: pointer;
+    opacity: 0.62;
+    transition:
+      transform 0.2s ease,
+      box-shadow 0.2s ease,
+      opacity 0.2s ease,
+      border-color 0.2s ease;
+  }
+
+  .go-target[data-state='ready'] {
+    opacity: 1;
+  }
+
+  .go-target[data-state='loading'] {
+    opacity: 1;
+    border-color: var(--target-color);
+  }
+
+  .go-target[data-suggested='1'] {
+    border-color: color-mix(in srgb, var(--target-color) 55%, transparent);
+  }
+
+  .go-target:not([data-state='locked']):hover {
+    transform: translateY(-2px);
+    border-color: var(--target-color);
+    box-shadow: 0 10px 22px rgba(58, 158, 224, 0.18);
+  }
+
+  .go-target:focus-visible {
+    outline: 3px solid rgba(58, 158, 224, 0.5);
+    outline-offset: 2px;
+  }
+
+  .go-target-icon {
+    display: grid;
+    place-items: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    flex: none;
+    border-radius: 0.9rem;
+    color: var(--target-color);
+    background: color-mix(in srgb, var(--target-color) 14%, transparent);
+    font-size: 1.35rem;
+  }
+
+  /* GitHub's near-black brand colour disappears on the dark surface. */
+  :global(.dark) .go-target[data-platform='github'] .go-target-icon {
+    color: #e6edf3;
+    background: rgba(230, 237, 243, 0.12);
+  }
+
+  .go-target-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+  }
+
+  .go-target-label {
+    color: var(--go-ink);
+    font-weight: 600;
+  }
+
+  .go-target-hint {
+    color: var(--go-muted);
+    font-size: 0.82rem;
+    line-height: 1.5;
+  }
+
+  .go-target-arrow {
+    margin-inline-start: auto;
+    color: var(--go-muted);
+    opacity: 0.6;
+  }
+
+  .go-footnote {
+    margin: 1rem 0 0;
+    color: var(--go-muted);
+    font-size: 0.82rem;
+    line-height: 1.7;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :global(html:is([data-motion='lively'], [data-motion='subtle'])) .go-chibi {
+      animation: go-float 3.8s ease-in-out infinite;
+    }
+
+    :global(html:is([data-motion='lively'], [data-motion='subtle'])) .go-shadow {
+      animation: go-shadow 3.8s ease-in-out infinite;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .go-target,
+    .go-lang {
+      transition: none;
+    }
+  }
+
+  @keyframes go-float {
+    0%,
+    100% {
+      transform: translateY(0) rotate(-2deg);
+    }
+    50% {
+      transform: translateY(-9px) rotate(2deg);
+    }
+  }
+
+  @keyframes go-shadow {
+    0%,
+    100% {
+      transform: scaleX(1);
+      opacity: 1;
+    }
+    50% {
+      transform: scaleX(0.82);
+      opacity: 0.6;
+    }
+  }
+</style>

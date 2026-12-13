@@ -438,6 +438,10 @@ export const uiStrings: UIStrings = {
   'comment.prompt': '気に入ったならばコメントを残してくださいね～',
   'comment.error': 'コメントの読み込みに失敗しました。ページを再読み込みしてください。',
   'comment.retry': '再読み込み',
+  'comment.slow':
+    'コメント欄を読み込めませんでした。GitHub への接続が遅いかブロックされている可能性があります。再試行するか、GitHub Discussions に直接コメントしてください。',
+  'comment.github': 'GitHub Discussions を開く',
+  'comment.retryInline': '再試行',
 
   // ── Bangumi (Bangumiは日本語で提供されてないのでざっくりとした内容にしています) ──────
   'bangumi.title': 'オタ活の記録',

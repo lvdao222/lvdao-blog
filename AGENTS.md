@@ -403,3 +403,17 @@ Keep business logic pure, framework calls at boundaries.
 - Reusable hooks: `src/hooks/`
 - Animation presets: `src/constants/anim/`
 - Site configuration: `src/constants/site-config.ts`
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in GitHub Issues for `lvdao222/lvdao-blog`, operated through the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five canonical triage roles map 1:1 to their label strings: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` at the repo root and ADRs under `docs/adr/`. See `docs/agents/domain.md`.

@@ -434,6 +434,9 @@ export const uiStrings = {
   'comment.prompt': '喜欢的话，留下你的评论吧～',
   'comment.error': '评论加载失败，请刷新页面重试',
   'comment.retry': '刷新重试',
+  'comment.slow': '评论区没能加载出来，可能是网络访问 GitHub 较慢或被拦截。可以重试，或直接去 GitHub 讨论区留言。',
+  'comment.github': '去 GitHub 讨论区',
+  'comment.retryInline': '重试',
 
   // ── Bangumi ───────────────────────────────────────────────
   'bangumi.title': '追番',

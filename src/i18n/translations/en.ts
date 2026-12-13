@@ -436,6 +436,10 @@ export const uiStrings: UIStrings = {
   'comment.prompt': 'If you enjoyed this, leave a comment~',
   'comment.error': 'Failed to load comments. Reload the page to try again.',
   'comment.retry': 'Reload',
+  'comment.slow':
+    'Comments could not load — GitHub may be slow or blocked on your network. Retry, or comment on GitHub Discussions instead.',
+  'comment.github': 'Open GitHub Discussions',
+  'comment.retryInline': 'Retry',
 
   // ── Bangumi ───────────────────────────────────────────────
   'bangumi.title': 'Bangumi',

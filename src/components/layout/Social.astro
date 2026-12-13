@@ -13,7 +13,9 @@ const columns = Math.ceil(links.length / rows);
 <div class="home-social flex flex-wrap gap-1" style={`--social-columns: ${columns}`}>
   {
     links.map(([key, config]) => {
-      const { url, icon, color } = config;
+      const { url, icon, color, label } = config;
+      const name = label ?? capitalize(key);
+      const isExternal = /^https?:/i.test(url);
       return (
         <div>
           <a
@@ -21,11 +23,12 @@ const columns = Math.ceil(links.length / rows);
             style={color ? `--link-color: ${color}` : ''}
             data-platform={key}
             href={url}
-            title={capitalize(key)}
+            title={name}
             data-tooltip-interactive="false"
             data-tooltip-placement="top"
-            aria-label={capitalize(key)}
-            target="_blank"
+            aria-label={name}
+            target={isExternal ? '_blank' : undefined}
+            rel={isExternal ? 'noopener noreferrer' : undefined}
            >
             <Icon name={icon} class="inline-block size-5" />
             <span class="absolute inset-0 -z-10 -translate-x-full translate-y-full rounded-xl transition-transform duration-300 group-hover:translate-x-0 group-hover:translate-y-0" />

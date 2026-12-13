@@ -18,7 +18,11 @@ description: "关于滤叨和猫羽雫"
 
 ### 找到我
 
+- 邮箱：[写信给滤叨](/go/mail/)
+- Telegram 频道：[滤叨的频道](/go/?to=channel)
 - GitHub：[lvdao222](https://github.com/lvdao222)
+- Telegram 群组：[加入群组](/go/?to=group)
+- lvdao：[滤 叨](/go/?to=me)
 
 ### 关于本站
 

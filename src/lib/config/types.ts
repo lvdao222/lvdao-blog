@@ -98,6 +98,8 @@ export interface SocialPlatform {
   url: string;
   icon: string;
   color: string;
+  /** Optional display label; falls back to the capitalized config key. */
+  label?: string;
 }
 
 export type SocialConfig = Record<string, SocialPlatform>;

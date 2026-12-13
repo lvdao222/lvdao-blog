@@ -1,5 +1,6 @@
 # build output
 dist/
+.wrangler/
 .sonda/
 
 # generated types

@@ -1,0 +1,369 @@
+---
+import { siteConfig } from '@constants/site-config';
+import Layout from '@layouts/Layout.astro';
+import { Icon } from 'astro-icon/components';
+
+const title = `写信给滤叨 | ${siteConfig.title}`;
+const description = '通过邮箱联系滤叨。';
+---
+
+<Layout locale="zh" title={title} description={description} robots="noindex, nofollow" rssFeeds={[]} includeLocaleAlternates={false}>
+  <section class="mail-page" data-mail-page aria-labelledby="mail-heading">
+    <div class="mail-stage" aria-hidden="true">
+      <span class="mail-glow"></span>
+      <img class="mail-chibi" src="/img/chibi.webp" alt="" width="320" height="320" decoding="async" />
+      <span class="mail-envelope">
+        <Icon name="ri:mail-send-line" />
+      </span>
+      <span class="mail-shadow"></span>
+    </div>
+
+    <p class="mail-kicker">信件中转站</p>
+    <h1 id="mail-heading" class="mail-heading font-chill-round">雫正在帮你把信装进信封喵</h1>
+    <p class="mail-message" data-mail-message>正在准备邮箱地址…</p>
+
+    <div class="mail-address" data-mail-address hidden>
+      <code data-mail-email></code>
+    </div>
+
+    <div class="mail-actions">
+      <a class="mail-btn mail-btn-primary" data-mail-open href="#" rel="noopener">
+        <Icon name="ri:mail-send-line" />
+        <span>现在去写邮件</span>
+      </a>
+      <button class="mail-btn mail-btn-ghost" type="button" data-mail-copy>
+        <Icon name="ri:file-copy-line" />
+        <span data-mail-copy-text>复制邮箱</span>
+      </button>
+    </div>
+
+    <p class="mail-hint" data-mail-hint>3 秒后自动打开邮件客户端，没反应就点上面的按钮。</p>
+    <p class="mail-error" data-mail-error hidden>邮箱地址暂时取不到，请稍后再来。</p>
+
+    <p class="mail-back">
+      走错门了？
+      <a href="/go/">回到入口页</a>
+    </p>
+  </section>
+</Layout>
+
+<script define:vars={{}}>
+  (() => {
+    const init = () => {
+      const root = document.querySelector('[data-mail-page]');
+      if (!root || root.dataset.mailReady) return;
+      root.dataset.mailReady = '1';
+
+      const messageEl = root.querySelector('[data-mail-message]');
+      const addressEl = root.querySelector('[data-mail-address]');
+      const emailEl = root.querySelector('[data-mail-email]');
+      const openEl = root.querySelector('[data-mail-open]');
+      const copyEl = root.querySelector('[data-mail-copy]');
+      const copyTextEl = root.querySelector('[data-mail-copy-text]');
+      const hintEl = root.querySelector('[data-mail-hint]');
+      const errorEl = root.querySelector('[data-mail-error]');
+
+      let timer = null;
+
+      const reveal = (email) => {
+        if (emailEl) emailEl.textContent = email;
+        if (addressEl) addressEl.hidden = false;
+        if (openEl) openEl.setAttribute('href', `mailto:${email}`);
+        if (messageEl) messageEl.textContent = '地址在这里，别寄丢啦。';
+
+        let seconds = 3;
+        const tick = () => {
+          if (!hintEl) return;
+          if (seconds > 0) {
+            hintEl.textContent = `${seconds} 秒后自动打开邮件客户端，没反应就点上面的按钮。`;
+            seconds -= 1;
+            timer = setTimeout(tick, 1000);
+            return;
+          }
+          hintEl.textContent = '正在打开邮件客户端…';
+          window.location.href = `mailto:${email}`;
+        };
+        timer = setTimeout(tick, 1000);
+
+        copyEl?.addEventListener('click', async () => {
+          if (timer) clearTimeout(timer);
+          try {
+            await navigator.clipboard.writeText(email);
+            if (copyTextEl) copyTextEl.textContent = '已复制喵';
+          } catch {
+            if (copyTextEl) copyTextEl.textContent = '复制失败';
+          }
+          setTimeout(() => {
+            if (copyTextEl) copyTextEl.textContent = '复制邮箱';
+          }, 1800);
+        });
+      };
+
+      openEl?.addEventListener('click', () => {
+        if (timer) clearTimeout(timer);
+      });
+
+      fetch('/go/mail.json')
+        .then((res) => res.json())
+        .then((data) => {
+          const email = typeof data?.email === 'string' ? data.email.trim() : '';
+          if (!email) throw new Error('missing');
+          reveal(email);
+        })
+        .catch(() => {
+          if (messageEl) messageEl.textContent = '信件没装好…';
+          if (errorEl) errorEl.hidden = false;
+          if (hintEl) hintEl.hidden = true;
+          if (copyEl) copyEl.disabled = true;
+        });
+    };
+
+    if (document.readyState !== 'loading') init();
+    document.addEventListener('astro:page-load', init);
+  })();
+</script>
+
+<style>
+  .mail-page {
+    --mail-primary: #3a9ee0;
+    --mail-light: #6cc6f2;
+    --mail-ink: #2b4a63;
+    --mail-muted: #5f7d93;
+    --mail-surface: rgba(255, 255, 255, 0.84);
+    --mail-border: rgba(58, 158, 224, 0.22);
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    max-width: 42rem;
+    margin: 0 auto;
+    padding: 2rem 1.25rem 3.5rem;
+    text-align: center;
+    overflow: hidden;
+  }
+
+  :global(.dark) .mail-page {
+    --mail-primary: #6cc6f2;
+    --mail-ink: #dcefff;
+    --mail-muted: #9fb9cc;
+    --mail-surface: rgba(20, 34, 48, 0.76);
+    --mail-border: rgba(108, 198, 242, 0.28);
+  }
+
+  .mail-stage {
+    position: relative;
+    width: min(230px, 58vw);
+    aspect-ratio: 1.1;
+  }
+
+  .mail-glow {
+    position: absolute;
+    inset: 14% 14% 10%;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(124, 196, 240, 0.4), rgba(124, 196, 240, 0) 70%);
+  }
+
+  .mail-chibi {
+    position: absolute;
+    left: 50%;
+    top: 4%;
+    width: 66%;
+    height: auto;
+    translate: -50% 0;
+    filter: drop-shadow(0 10px 18px rgba(58, 158, 224, 0.25));
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+
+  .mail-envelope {
+    position: absolute;
+    right: 8%;
+    top: 4%;
+    display: grid;
+    place-items: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    border-radius: 0.9rem;
+    color: #fff;
+    background: linear-gradient(135deg, #6cc6f2, #3a9ee0);
+    box-shadow: 0 8px 18px rgba(58, 158, 224, 0.35);
+    font-size: 1.3rem;
+    rotate: 8deg;
+  }
+
+  .mail-shadow {
+    position: absolute;
+    left: 50%;
+    bottom: 8%;
+    width: 40%;
+    height: 5%;
+    translate: -50% 0;
+    border-radius: 50%;
+    background: rgba(58, 158, 224, 0.18);
+  }
+
+  .mail-kicker {
+    margin: 0;
+    color: var(--mail-light);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.42em;
+  }
+
+  .mail-heading {
+    margin: 0;
+    color: var(--mail-primary);
+    font-size: clamp(1.5rem, 4vw, 2rem);
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  .mail-message {
+    margin: 0;
+    color: var(--mail-muted);
+    line-height: 1.8;
+  }
+
+  .mail-address {
+    margin-top: 0.35rem;
+    padding: 0.65rem 1.1rem;
+    border: 1px dashed var(--mail-border);
+    border-radius: 0.9rem;
+    background: var(--mail-surface);
+    color: var(--mail-ink);
+    font-size: 1rem;
+    word-break: break-all;
+  }
+
+  .mail-address code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  .mail-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.65rem;
+    margin-top: 0.35rem;
+  }
+
+  .mail-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.62rem 1.3rem;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 0.92rem;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      transform 0.2s ease,
+      box-shadow 0.2s ease,
+      background-color 0.2s ease;
+  }
+
+  .mail-btn-primary {
+    color: #fff;
+    background: linear-gradient(135deg, #6cc6f2, #3a9ee0);
+    box-shadow: 0 6px 16px rgba(58, 158, 224, 0.35);
+  }
+
+  .mail-btn-ghost {
+    color: var(--mail-primary);
+    background: var(--mail-surface);
+    border: 1px solid var(--mail-border);
+  }
+
+  .mail-btn:not([disabled]):hover {
+    transform: translateY(-2px);
+  }
+
+  .mail-btn:focus-visible {
+    outline: 3px solid rgba(58, 158, 224, 0.5);
+    outline-offset: 2px;
+  }
+
+  .mail-btn[disabled] {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .mail-hint {
+    margin: 0.2rem 0 0;
+    color: var(--mail-muted);
+    font-size: 0.82rem;
+  }
+
+  .mail-error {
+    margin: 0.2rem 0 0;
+    color: #d9534f;
+    font-size: 0.85rem;
+  }
+
+  .mail-back {
+    margin: 1rem 0 0;
+    color: var(--mail-muted);
+    font-size: 0.82rem;
+  }
+
+  .mail-back a {
+    color: var(--mail-primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :global(html:is([data-motion='lively'], [data-motion='subtle'])) .mail-chibi {
+      animation: mail-float 3.8s ease-in-out infinite;
+    }
+
+    :global(html:is([data-motion='lively'], [data-motion='subtle'])) .mail-shadow {
+      animation: mail-shadow 3.8s ease-in-out infinite;
+    }
+
+    :global(html:is([data-motion='lively'], [data-motion='subtle'])) .mail-envelope {
+      animation: mail-bob 3.8s ease-in-out infinite;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mail-btn {
+      transition: none;
+    }
+  }
+
+  @keyframes mail-float {
+    0%,
+    100% {
+      transform: translateY(0) rotate(-2deg);
+    }
+    50% {
+      transform: translateY(-9px) rotate(2deg);
+    }
+  }
+
+  @keyframes mail-shadow {
+    0%,
+    100% {
+      transform: scaleX(1);
+      opacity: 1;
+    }
+    50% {
+      transform: scaleX(0.82);
+      opacity: 0.6;
+    }
+  }
+
+  @keyframes mail-bob {
+    0%,
+    100% {
+      transform: translateY(0) rotate(8deg);
+    }
+    50% {
+      transform: translateY(-6px) rotate(12deg);
+    }
+  }
+</style>

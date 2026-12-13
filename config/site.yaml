@@ -186,14 +186,36 @@ featuredSeries:
 # 添加新平台：复制现有配置块，修改键名和各字段值即可
 # -----------------------------------------------------------------------------
 social:
+  email:
+    url: /go/mail/
+    icon: ri:at-line
+    color: '#3a9ee0'
+    label: 邮箱
+  telegramChannel:
+    url: /go/?to=channel
+    icon: ri:telegram-2-fill
+    color: '#26A5E4'
+    label: Telegram 频道
   github:
     url: https://github.com/lvdao222
     icon: ri:github-fill
     color: '#191717'
+    label: GitHub
+  telegramGroup:
+    url: /go/?to=group
+    icon: ri:group-2-fill
+    color: '#26A5E4'
+    label: Telegram 群组
+  telegram:
+    url: /go/?to=me
+    icon: ri:telegram-fill
+    color: '#8774E1'
+    label: lvdao
   rss:
     url: /rss.xml
     icon: ri:rss-line
     color: '#ff6600'
+    label: RSS
 
 # =============================================================================
 # Friends Links
@@ -736,11 +758,23 @@ analytics:
 # -----------------------------------------------------------------------------
 seo:
   robots:
-    # policy:                          # 爬虫策略（可选，取消注释并配置）
-    #   - userAgent: '*'
-    #     allow: '/'
-    #     disallow:
-    #       - '/api/'
+    policy:
+      - userAgent: '*'
+        allow: '/'
+      # 明确拒绝主流 AI 训练爬虫（Cloudflare「Review unwanted AI crawlers」建议）。
+      # 注意：这是君子协定，不遵守的爬虫仍会抓取，真正的拦截要靠 Cloudflare 侧规则。
+      - userAgent: GPTBot
+        disallow: '/'
+      - userAgent: ClaudeBot
+        disallow: '/'
+      - userAgent: CCBot
+        disallow: '/'
+      - userAgent: Google-Extended
+        disallow: '/'
+      - userAgent: Bytespider
+        disallow: '/'
+      - userAgent: PerplexityBot
+        disallow: '/'
     # host: true                       # 可选：添加 Host 指令（Yandex）
 
 # =============================================================================

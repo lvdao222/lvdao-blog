@@ -1,0 +1,10 @@
+# Cloudflare Pages headers.
+# Fallback only: the zone-level HSTS setting (SSL/TLS -> Edge Certificates) wins
+# at the edge and currently sends max-age=2592000. Keep this value <= that one.
+# No includeSubDomains/preload until every subdomain serves HTTPS.
+/*
+  Strict-Transport-Security: max-age=86400
+
+# security.txt is only advisory without its IANA media type.
+/.well-known/security.txt
+  Content-Type: text/plain; charset=utf-8

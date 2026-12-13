@@ -1,0 +1,4 @@
+Contact: https://github.com/lvdao222/lvdao-blog/security/advisories/new
+Expires: 2027-11-30T23:59:59.000Z
+Canonical: https://lvdao-nya.xyz/.well-known/security.txt
+Preferred-Languages: zh-CN, en

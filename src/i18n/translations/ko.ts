@@ -436,6 +436,10 @@ export const uiStrings = {
   'comment.prompt': '마음에 드신다면, 댓글을 남겨주세요~',
   'comment.error': '댓글 불러오기 실패, 페이지를 새로고침하여 다시 시도해 주세요',
   'comment.retry': '새로고침',
+  'comment.slow':
+    '댓글을 불러오지 못했습니다. GitHub 접속이 느리거나 차단되었을 수 있습니다. 다시 시도하거나 GitHub Discussions에 직접 댓글을 남겨 주세요.',
+  'comment.github': 'GitHub Discussions 열기',
+  'comment.retryInline': '다시 시도',
 
   // ── Bangumi ───────────────────────────────────────────────
   'bangumi.title': '감상 기록',
