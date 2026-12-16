@@ -3,8 +3,8 @@ title: 滤叨工具箱：只服务一台 OnePlus 13 的内核与刷机工作台
 link: lvdao-toolbox
 catalog: true
 date: 2026-12-07 21:00:00
-updated: 2026-12-14 12:00:00
-description: VioletToolBox 的本地 fork：保留 WPF 外壳，把入口收敛到内核构建、刷入与救砖；现在支持 BakaSU / SukiSU Nova / FinaSU 三条管理器路线，构建产物按时间戳分目录。
+updated: 2026-12-17 06:50:00
+description: VioletToolBox 的本地 fork：保留 WPF 外壳，把入口收敛到内核构建、刷入与救砖；内核工坊改为直接启动原可视化脚本 build-wizard.ps1，不再读取或修改 config.sh。
 cover: /img/covers/lvdao-toolbox.webp
 tags:
   - Android
@@ -24,15 +24,15 @@ categories:
 
 ## 这次更新了什么
 
-这次主要补了三块：管理器路线、构建产物分区，以及首次运行设置。
+这次主要把内核工坊的编译入口交还给原脚本，工具箱只保留路径管理和产物查看。
 
 | 改动 | 现在怎么做 |
 |---|---|
-| 三条管理器路线 | 构建参数页先选 BakaSU / SukiSU Nova / FinaSU，编译时自动传 `--manager bakasu` / `sukisu` / `finasu` |
-| 源码树隔离 | 三个 profile 默认各用各的 `WORK_DIR`；只有复用同一棵树、改 SUSFS 补丁或换源码时才勾「全量清理后编译（--clean）」 |
-| 产物分区 | 每次构建落到 `release\out\staging\<时间戳>-<管理器>-<短哈希>\`，可直接刷的包在根目录，诊断文件在 `other\` |
-| 首次运行设置 | 工程根目录、构建目录、产物目录、WSL 发行版、内核原厂镜像目录、门禁 OOS 版本，写入 `%LOCALAPPDATA%\LvdaoToolBox\settings.json` |
-| 单实例运行 | 重复启动只会把已有窗口拉到前台，不会开第二个进程 |
+| 内核工坊直启原脚本 | 选择包含 `build-wizard.ps1` 的 `release\build` 目录，点「启动可视化编译」，在新的控制台窗口运行原脚本 |
+| 不再生成配置覆盖层 | 工具箱不再读取或修改 `config.sh`，不再生成 `config.local.sh`，也不传 `--manager` / `--config` / `--dry-run` |
+| 功能回到原脚本 | 管理器选择、功能开关、源码同步、签名、清理编译和 dry-run 都由 `build-wizard.ps1` 及其调用的 `wizard.sh` 提供 |
+| 编译独立运行 | 编译在独立控制台窗口运行，关闭工具箱不会中止编译；完成后可以在工坊刷新或打开产物目录 |
+| 自检更新 | 工具自检改为检查 `build-wizard.ps1` 和任意可用 WSL 发行版 |
 
 ## 为什么要 fork
 
@@ -43,9 +43,9 @@ categories:
 | 改动 | 做法 |
 |---|---|
 | 入口收敛 | 侧栏只保留常用流程，旧版工具折叠 |
-| 配置不直接改 | 生成 `config.local.sh` 覆盖层，原 `config.sh` 不动 |
+| 脚本原样运行 | 直接启动原 `build-wizard.ps1`，不修改 `config.sh`，也不接管输出 |
 | 门禁与身份分开 | 型号 / 代号 / 固件负责拦操作，内核身份单独取证 |
-| 管理器隔离 | 一次只编一个管理器，每条路线用独立源码树 |
+| 管理器隔离 | 三条管理器路线由原脚本管理，一次只编一个，每条路线用独立源码树 |
 | 界面重做 | 用 WPF 手工还原 Miuix 的圆角卡片和浅色层次 |
 
 ## 工作台里有什么
@@ -60,32 +60,30 @@ categories:
 |---|---|
 | 总览 | 门禁、真实内核身份、Root / 模块、最近产物 |
 | 设备 | 设备信息、快捷重启、更多重启指令、工具自检 |
-| 内核工坊 | 选管理器、勾选功能、生成配置覆盖层，驱动原 `build.sh` |
+| 内核工坊 | 选脚本目录，启动原 `build-wizard.ps1`，刷新或打开产物目录 |
 | 刷入与救砖 | 选 boot、备份、刷入、刷后自检、救回原厂 boot |
 | 可视刷写 | 分区表、分区备份 / 刷写、OFP / OTA / payload 解包、欧加线刷计划 |
 | 文件传输 | 直接调用本机 adb，列目录、拉取、推送 |
 | 精选工具 / 精选项目 | 常用外部工具和项目的快捷入口 |
 | 文档 | 只索引你自己选择的本地 Markdown 目录 |
-| 设置 | 工程根目录、构建目录、产物目录、WSL 发行版、原厂镜像目录、门禁版本 |
+| 设置 | 工程根目录、编译脚本目录、产物目录、固件目录、原厂镜像目录、门禁版本 |
 | 驱动与连接 | ADB / Fastboot 驱动与连接状态 |
 
-![内核工坊：管理器、功能开关、构建参数和产物区](/img/posts/lvdao-toolbox/kernel.webp)
+## 四个关键设计
 
-## 三个关键设计
+### 编译交回原脚本，工具箱不代管配置
 
-### 配置覆盖层，而不是改原配置
+内核工坊不再在工具箱里勾选功能开关，也不生成 `config.local.sh`。确认页只要求选择包含 `build-wizard.ps1` 的 `release\build` 目录和产物目录。进入工坊后点「启动可视化编译」，工具箱用 PowerShell 在新的控制台窗口运行原脚本：
 
-内核工坊不直接改 `config.sh`。它把勾选项写成 `config.local.sh`，先 `source` 原配置，再覆盖本次改动的变量，最后执行：
-
-```bash
-bash build.sh --config config.local.sh
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File build-wizard.ps1
 ```
 
-这样源码锁、并发、ZRAM、签名这些原参数都还在，UI 也不会和脚本行为分叉。`--dry-run` 只打印计划，不编译。
+管理器、功能开关、源码同步、签名、清理编译和 dry-run 都在 `build-wizard.ps1` 及其调用的 `wizard.sh` 里完成。工具箱不读取或修改 `config.sh`，不传 `--manager` / `--config` / `--dry-run`，也不接管编译进程的输出。编译在独立窗口里跑，关掉工具箱不会中止它。
 
-### 三条管理器路线，一次只选一条
+### 三条管理器路线，交给原脚本选择
 
-BakaSU、SukiSU Nova、FinaSU 都会占用内核树里的 `drivers/kernelsu`，命名空间互斥。工具箱不帮你把它们塞进同一棵树，而是让你在构建前先选路线：
+BakaSU、SukiSU Nova、FinaSU 都会占用内核树里的 `drivers/kernelsu`，命名空间互斥。可视化脚本会在构建前让你选路线，一次只编一个：
 
 | 管理器 | 传入参数 | 说明 |
 |---|---|---|
@@ -93,7 +91,7 @@ BakaSU、SukiSU Nova、FinaSU 都会占用内核树里的 `drivers/kernelsu`，�
 | SukiSU Nova | `--manager sukisu` | 配合 `builtin-new` 与 dynamic manager |
 | FinaSU | `--manager finasu` | Tracepoint + SUSFS，需要对应 SELinux policy API |
 
-三个 profile 默认各用各的 `WORK_DIR`。首次同步源码可能要 20~60 分钟，但之后切换管理器只是换目录编译，不需要重新 `repo sync`。如果坚持复用同一棵树，必须先跑管理器官方的 `setup.sh --cleanup`，再挂新驱动。
+管理器选择、源码同步和清理选项都由原脚本处理。如果复用同一棵源码树，先按管理器说明清理旧驱动，再挂新驱动。
 
 ### 门禁和内核身份分开
 
@@ -113,24 +111,9 @@ Miuix 官方是 Compose Multiplatform 的控件库，WPF 引用不了。这里�
 
 ![可视刷写：分区表、分区备份和刷写入口](/img/posts/lvdao-toolbox/visual-flash.webp)
 
-## 构建产物
+## 构建与产物
 
-编译完成后，产物不再散落在 `out/` 里。每次构建会进一个独立目录：
-
-```text
-release\out\staging\<时间戳>-<管理器>-<短哈希>\
-├── boot-*.img
-├── AK3-*.zip
-├── ZRAM-*.zip
-├── manager-*.apk
-└── other\
-    ├── Image
-    ├── config
-    ├── vmlinux.symvers
-    └── checksums
-```
-
-根目录放可以直接刷的文件，`other\` 放诊断和校验文件。这样回头找“上次那版 BakaSU”时不用在一堆时间戳里猜。
+工坊不再接管编译输出，但构建完成后仍可点「刷新产物」重新扫描产物目录，或点「打开产物目录」直接跳过去。产物目录在确认页选择，默认不填任何路径。产物列表能识别顶层目录，也会扫描 `staging\` 子目录里的构建结果。
 
 ## 已知限制
 
@@ -138,6 +121,7 @@ release\out\staging\<时间戳>-<管理器>-<短哈希>\
 
 - 明文 keystore 密码按本机自用保留，不上传，也不做额外加密。
 - `刷入与救砖` 依赖工程根目录下的 `release\flash\flash.ps1`。
+- 内核工坊只负责启动 `build-wizard.ps1`；编译流程和参数以原脚本为准，工具箱不读取或修改 `config.sh`。
 - `可视刷写` 用工作台内置的 adb / fastboot 流程，不会自动清 userdata。
 - boot 解析只读文件头和 AVB 页脚，不做解包或重签名。
 - 文档页只索引你选择的本地 Markdown 目录，仓库不附带文档。
@@ -157,16 +141,15 @@ release\out\staging\<时间戳>-<管理器>-<短哈希>\
 **1. 准备环境**
 
 - Windows + .NET 8 SDK
-- WSL2，以及一个能跑 `bash` 的发行版（本机用的是 Ubuntu 24.04）
-- 已按 [oneplus13-a17-kernel-docs](https://github.com/lvdao222/oneplus13-a17-kernel-docs) 拉好 OnePlusOSS 内核源码、打好补丁、备好 toolchain
-- 工程根目录下已有 `release\build\build.sh`、`release\build\config.sh` 和 `release\flash\flash.ps1`
+- 按 [oneplus13-a17-kernel-docs](https://github.com/lvdao222/oneplus13-a17-kernel-docs) 准备好自己的内核源码、补丁、toolchain，以及包含 `build-wizard.ps1` 的 `release\build` 目录
+- WSL、ADB / Fastboot、固件镜像和签名配置等外部依赖按需准备；工具箱只负责启动原脚本，不替你搭环境
 
 **2. 构建并启动**
 
 ```powershell
 $env:PATH="$env:LOCALAPPDATA\Microsoft\dotnet;$env:PATH"
 dotnet build 'VioletToolBox\SmartTool.csproj' -c Debug -v minimal
-Start-Process 'VioletToolBox\bin\Debug\net8.0-windows\win-x64\VioletToolBox.exe'
+Start-Process 'VioletToolBox\bin\Debug\net8.0-windows\win-x64\LvdaoTool.exe'
 ```
 
 工作台启动时会设置 `LVDAO_LOCAL_NO_UPDATE=1`，避免旧版工具拉起更新程序。
@@ -176,19 +159,18 @@ Start-Process 'VioletToolBox\bin\Debug\net8.0-windows\win-x64\VioletToolBox.exe'
 按顺序选：
 
 1. 工程根目录；
-2. 构建脚本目录（通常是 `release\build`）；
+2. 编译脚本目录（包含 `build-wizard.ps1` 的 `release\build`）；
 3. 产物目录（通常是 `release\out`）；
-4. WSL 发行版；
-5. 内核原厂镜像目录；
-6. 门禁 OOS 版本（这台机器是 `CPH2653_17.0.0.102`）。
+4. 固件目录、内核原厂镜像目录；
+5. 门禁 OOS 版本（这台机器是 `CPH2653_17.0.0.102`）。
 
-选完点“检查目录”，确认 `build.sh` 和 `config.sh` 都能找到，再进入工坊。这些设置只写进 `%LOCALAPPDATA%\LvdaoToolBox\settings.json`。
+选完点“检查目录”，确认能找到 `build-wizard.ps1`，再进入工坊。这些设置只写进 `%LOCALAPPDATA%\LvdaoToolBox\settings.json`。
 
-**4. 选管理器，勾功能，先 dry-run**
+**4. 启动可视化编译**
 
-构建参数页先选一个管理器：BakaSU、SukiSU Nova 或 FinaSU。然后按需勾选 BBG、NETFILTER、CCM、UNICODE、HMBIRD、DroidSpaces、SUSFS、Re-Kernel、ZRAM 算法，填内核后缀、构建时间、署名和并发数。
+点「启动可视化编译」，工具箱会在新的控制台窗口运行原脚本。管理器选择、功能开关、源码同步、签名、清理编译和 dry-run 都在这个窗口里完成；先确认脚本打印的计划没问题，再开始真正编译。
 
-先点“生成配置覆盖”，再点“dry-run 预览”。确认打印出来的命令、源码树和产物目录都对，再点“开始编译”。
+编译期间工具箱可以关掉，不会中止脚本。编译结束后回到工坊点「刷新产物」或「打开产物目录」。
 
 **5. 刷入前先备份**
 
@@ -207,8 +189,8 @@ Start-Process 'VioletToolBox\bin\Debug\net8.0-windows\win-x64\VioletToolBox.exe'
 |---|---|
 | 门禁不通过 | 型号、`ro.product.board`、固件版本是否三项都对 |
 | 设备掉线 | 点“重连设备”，会执行 `adb reconnect offline` |
-| 编译脚本找不到 | 构建脚本目录是否指向 `release\build` |
-| 管理器驱动冲突 | 是否复用了同一棵源码树；先跑官方 `setup.sh --cleanup` |
+| 编译脚本找不到 | 编译脚本目录是否指向包含 `build-wizard.ps1` 的 `release\build` |
+| 管理器驱动冲突 | 原脚本里切换管理器时是否按提示清理旧驱动；不要在同一源码树混装多个管理器 |
 | 刷入按钮不可用 | 是否先备份、门禁是否通过、目标分区是否存在 |
 | 文档页是空的 | 设置里是否选了本地 Markdown 目录 |
 
