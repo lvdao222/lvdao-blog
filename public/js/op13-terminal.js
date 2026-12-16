@@ -24,11 +24,11 @@
     'abi-gate --check': [
       ['内核导出符号   : 16447'],
       ['模块导出符号   : 46501'],
-      ['待检模块总数   : 1080'],
+      ['待检模块总数   : 1082'],
       ['vendor_boot_ramdisk : 520/520 clean'],
       ['vendor_dlkm        : 464/464 clean'],
       ['system_dlkm        :  96/96  clean'],
-      ['module_layout      : 0x4e276f37', 'warn'],
+      ['module_layout      : match', 'warn'],
       ['门禁结果            : PASS ✔ 可以刷', 'ok'],
     ],
     help: [

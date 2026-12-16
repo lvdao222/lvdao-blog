@@ -1,9 +1,10 @@
 ---
-title: 给 OnePlus 13 换个内核，我把过程写成了文档
+title: 给 OnePlus 13 换个内核：Android 17 的三条管理器路线
 link: oneplus13-a17-kernel-docs
 catalog: true
 date: 2026-12-01 21:00:00
-description: OnePlus 13 的 Android 17 自定义内核：六个功能真机验证，1080 个厂商模块全过 ABI 门禁，构建过程和踩坑记录都在仓库里。
+updated: 2026-12-14 12:00:00
+description: OnePlus 13 的 Android 17 自定义内核：BakaSU、SukiSU Nova、FinaSU 三条管理器路线，六个功能真机验证，1082 个厂商模块全过 ABI 门禁。
 cover: /img/covers/g07.webp
 tags:
   - Android
@@ -57,15 +58,15 @@ categories:
   </div>
   <div class="op13-bento__side">
     <div class="op13-bento__stat"><strong>6</strong><span>个功能，真机实测可用</span></div>
-    <div class="op13-bento__stat"><strong>1080</strong><span>个模块，全部通过检查</span></div>
-    <div class="op13-bento__stat"><strong>0</strong><span>处符号 CRC 差异</span></div>
+    <div class="op13-bento__stat"><strong>1082</strong><span>个模块，全部通过检查</span></div>
+    <div class="op13-bento__stat"><strong>3</strong><span>条管理器路线，分别验证</span></div>
     <a class="op13-bento__link" href="https://github.com/lvdao222/oneplus13-a17-kernel-docs" target="_blank" rel="noopener">GitHub 仓库 <span>↗</span></a>
   </div>
 </div>
 
 <strong>这是 OnePlus 13 的 Android 17 自定义内核。</strong>`CPH2653`，内核 `6.6.118`，KMI 8。
 
-六个功能刷进真机逐个验过：BBG、NETFILTER、CCM、UNICODE、HMBIRD、DROID SPACES。
+六个功能刷进真机逐个验过：BBG、NETFILTER、CCM、UNICODE、HMBIRD、DROID SPACES。BakaSU、SukiSU Nova、FinaSU 三条管理器路线也都分别上机跑过。
 
 <div class="op13-note"><strong>仓库里是整个过程。</strong>补丁、配置、ABI 门禁、踩过的坑。没有成品刷机包。</div>
 
@@ -80,11 +81,23 @@ categories:
   <span><b>DROID SPACES</b> 跑 Linux 容器</span>
 </div>
 
-SUSFS 和 BakaSU 在。Re:Kernel 去掉了，两套 hook 会打架。
+SUSFS v2.4.0 和 Re:Kernel 都在。一次只编一个管理器：BakaSU、SukiSU Nova、FinaSU。
+
+## 三条管理器路线
+
+三套驱动都会占用内核树里的 `drivers/kernelsu`，所以不要把它们塞进同一棵树。每条路线准备一个独立源码树，切换时只是换目录编译。
+
+| 管理器 | 官方集成 | Hook / SUSFS | 状态 |
+|---|---|---|---|
+| BakaSU | `Baka-SU/BakaSU` 官方 `kernel/setup.sh` | SUSFS inline | 35294 真机通过；35307 构建与 ABI 通过 |
+| SukiSU Nova | `SukiSU-Nova/SukiSU-Nova` 官方 `kernel/setup.sh` + `builtin-new` | SUSFS inline | 2026-12-12 开机、root、功能通过；**BBG 关闭** |
+| FinaSU | `LyraVoid/FinaSU` 官方 `kernel/setup.sh` + builtin 集成 | Tracepoint + SUSFS | 2026-12-12 全项真机通过（含 BBG） |
+
+SukiSU 的 BBG 不是编译失败，而是它的 `file_permission` LSM hook 替换会绕过后面的 BBG hook。需要 BBG 就选 BakaSU 或 FinaSU；SukiSU 教程里明确关闭 BBG。
 
 ## 编译通过，不等于能开机
 
-手机里有 1080 个厂商模块。每个都会校验版本串、ABI 和符号 CRC，错一个就停在第一屏。
+手机里有 1082 个厂商模块。每个都会校验版本串、ABI 和符号 CRC，错一个就停在第一屏。
 
 <div class="op13-compare">
   <div class="op13-compare__item">
@@ -95,12 +108,12 @@ SUSFS 和 BakaSU 在。Re:Kernel 去掉了，两套 hook 会打架。
   <div class="op13-compare__arrow">→</div>
   <div class="op13-compare__item op13-compare__item--ok">
     <span class="op13-compare__label">真正能刷</span>
-    <strong>1080 / 1080 通过</strong>
+    <strong>1082 / 1082 通过</strong>
     <span class="op13-compare__desc">版本串、ABI 和符号 CRC 全部匹配。</span>
   </div>
 </div>
 
-所以刷之前先跑门禁：1080 个模块全过才刷。这一版打出来的 <code>module_layout</code> 是 <code>0x4e276f37</code>。
+所以刷之前先跑门禁：1082 个模块全过才刷。这一版 BakaSU 和 FinaSU 都打到了 1082 / 1082，具体 <code>module_layout</code> 以每次构建产物为准。
 
 下面几条命令可以点着玩，不连设备。
 
@@ -129,8 +142,8 @@ SUSFS 和 BakaSU 在。Re:Kernel 去掉了，两套 hook 会打架。
         <span class="op13-line"><span class="op13-term__prompt">$</span> uname -r</span>
         <span class="op13-line op13-term__ok">6.6.118-android15-8-o-4k</span>
         <span class="op13-line"><span class="op13-term__prompt">$</span> abi-gate --check</span>
-        <span class="op13-line op13-term__muted">modules 1080/1080 clean</span>
-        <span class="op13-line op13-term__muted">module_layout 0x4e276f37</span>
+        <span class="op13-line op13-term__muted">modules 1082/1082 clean</span>
+        <span class="op13-line op13-term__muted">module_layout match</span>
         <span class="op13-line op13-term__ok">PASS ✔ 可以刷</span>
       </div>
       <form class="op13-window__form" data-op13-form>
@@ -160,11 +173,25 @@ SUSFS 和 BakaSU 在。Re:Kernel 去掉了，两套 hook 会打架。
 
 </details>
 
+## 已验证结果
+
+| 管理器 | 驱动 / 管理器版本 | 结果 |
+|---|---|---|
+| BakaSU | `dca70aef` / 35307；35294 已上机 | 35307 构建与 ABI 1082/1082 通过；35294 六项功能真机通过 |
+| SukiSU Nova | `5a3ec414` / `com.sukisu.nova` v3.0.0（UAPI 6） | 开机、root、SUSFS v2.4.0 inline、lz4kd、Re-Kernel、NETFILTER/BBR3/HMBIRD/DROID SPACES 通过；BBG 不启用 |
+| FinaSU | `e2be5f05` / `me.yuki.fina` v2.0.2（33394-7） | 开机、root、六项功能、SUSFS v2.4.0、lz4kd、Re-Kernel、重启保持、ABI 1082/1082 全部通过 |
+
+以上是这台 OnePlus 13 的实测结果，不代表其他机型或其他固件版本。
+
 ## 仓库
 
 <div class="op13-docs">
   <a class="op13-doc" href="https://github.com/lvdao222/oneplus13-a17-kernel-docs/blob/main/docs/BEGINNER.md" target="_blank" rel="noopener"><span class="op13-doc__tag">入门</span><span class="op13-doc__body"><strong>BEGINNER.md</strong><span>内核是什么，刷坏了怎么办。</span></span><span class="op13-doc__arrow">↗</span></a>
+  <a class="op13-doc" href="https://github.com/lvdao222/oneplus13-a17-kernel-docs/blob/main/docs/MANAGERS.md" target="_blank" rel="noopener"><span class="op13-doc__tag">选型</span><span class="op13-doc__body"><strong>MANAGERS.md</strong><span>三套管理器的来源、集成与能力对比。</span></span><span class="op13-doc__arrow">↗</span></a>
   <a class="op13-doc" href="https://github.com/lvdao222/oneplus13-a17-kernel-docs/blob/main/docs/BUILD.md" target="_blank" rel="noopener"><span class="op13-doc__tag">动手</span><span class="op13-doc__body"><strong>BUILD.md</strong><span>从 WSL2 到刷机。</span></span><span class="op13-doc__arrow">↗</span></a>
+  <a class="op13-doc" href="https://github.com/lvdao222/oneplus13-a17-kernel-docs/blob/main/docs/BUILD-BAKASU.md" target="_blank" rel="noopener"><span class="op13-doc__tag">BakaSU</span><span class="op13-doc__body"><strong>BUILD-BAKASU.md</strong><span>BakaSU 专用步骤。</span></span><span class="op13-doc__arrow">↗</span></a>
+  <a class="op13-doc" href="https://github.com/lvdao222/oneplus13-a17-kernel-docs/blob/main/docs/BUILD-SUKISU.md" target="_blank" rel="noopener"><span class="op13-doc__tag">SukiSU</span><span class="op13-doc__body"><strong>BUILD-SUKISU.md</strong><span>SukiSU Nova 专用步骤。</span></span><span class="op13-doc__arrow">↗</span></a>
+  <a class="op13-doc" href="https://github.com/lvdao222/oneplus13-a17-kernel-docs/blob/main/docs/BUILD-FINASU.md" target="_blank" rel="noopener"><span class="op13-doc__tag">FinaSU</span><span class="op13-doc__body"><strong>BUILD-FINASU.md</strong><span>FinaSU 专用步骤。</span></span><span class="op13-doc__arrow">↗</span></a>
   <a class="op13-doc" href="https://github.com/lvdao222/oneplus13-a17-kernel-docs/blob/main/docs/PITFALLS.md" target="_blank" rel="noopener"><span class="op13-doc__tag">避坑</span><span class="op13-doc__body"><strong>PITFALLS.md</strong><span>踩过的坑：现象、原因、解法。</span></span><span class="op13-doc__arrow">↗</span></a>
   <a class="op13-doc" href="https://github.com/lvdao222/oneplus13-a17-kernel-docs/tree/main/patches" target="_blank" rel="noopener"><span class="op13-doc__tag">取用</span><span class="op13-doc__body"><strong>patches/</strong><span>补丁和配置片段。</span></span><span class="op13-doc__arrow">↗</span></a>
 </div>
@@ -173,9 +200,9 @@ SUSFS 和 BakaSU 在。Re:Kernel 去掉了，两套 hook 会打架。
 
 ## 注意
 
-解锁 bootloader 会失去保修，也可能影响银行类 App。刷前备份 boot 分区，确认能进 fastboot。只针对 <code>CPH2653</code> / <code>CPH2653_17.0.0.102</code>，别的机型别照搬。
+解锁 bootloader 会失去保修，也可能影响银行类 App。刷前备份 boot 分区，确认能进 fastboot。只针对 <code>CPH2653</code> / <code>CPH2653_17.0.0.102</code>，别的机型别照搬。一次只编一个管理器；SukiSU 路线不要开 BBG。
 
-GPL-3.0。与 OnePlus、OPPO、KernelSU、BakaSU 官方无关。
+GPL-3.0。与 OnePlus、OPPO、KernelSU、BakaSU、SukiSU、FinaSU 官方均无关联。
 
 ## 致谢
 
@@ -184,6 +211,8 @@ GPL-3.0。与 OnePlus、OPPO、KernelSU、BakaSU 官方无关。
 <div class="op13-thanks">
   <a href="https://github.com/OnePlusOSS/kernel_manifest" target="_blank" rel="noopener"><strong>OnePlusOSS</strong><span>公开内核源码和 manifest</span></a>
   <a href="https://github.com/Baka-SU/BakaSU" target="_blank" rel="noopener"><strong>BakaSU</strong><span>root 和模块管理</span></a>
+  <a href="https://github.com/SukiSU-Nova/SukiSU-Nova" target="_blank" rel="noopener"><strong>SukiSU Nova</strong><span>另一条管理器路线</span></a>
+  <a href="https://github.com/LyraVoid/FinaSU" target="_blank" rel="noopener"><strong>FinaSU</strong><span>Tracepoint + SUSFS</span></a>
   <a href="https://gitlab.com/simonpunk/susfs4ksu" target="_blank" rel="noopener"><strong>SUSFS4KSU</strong><span>SUSFS 补丁与源文件</span></a>
   <a href="https://github.com/vc-teahouse/Baseband-guard" target="_blank" rel="noopener"><strong>Baseband-guard</strong><span>BBG 基带保护</span></a>
 </div>
