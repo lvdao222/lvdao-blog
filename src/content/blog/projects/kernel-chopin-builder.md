@@ -1,15 +1,17 @@
 ---
-title: Chopin 内核构建器：按管理器拆分支，围绕 4.19 重做 FinaSU
+title: Chopin 内核构建器：按管理器拆分支，统一回到公开 Linux 4.14
 link: kernel-chopin-builder
 catalog: true
 date: 2026-12-14 21:00:00
-updated: 2026-12-26 18:00:00
+updated: 2026-12-27 12:00:00
 history:
+  - date: 2026-12-27 12:00:00
+    note: 三条 workflow 分支统一回到公开 Chopin 4.14.357；BakaSU、SukiSU Nova、FinaSU 各自解析最新可用管理器 CI，修正驱动来源、SUSFS 策略与 4.14 兼容补丁。
   - date: 2026-12-26 18:00:00
     note: 按管理器拆成 workflow/bakasu、workflow/finasu、workflow/sukisu-nova 分支，内核固定到 Chopin 4.19；FinaSU 分支补上 legacy SELinux Hide、SUSFS v2.4.0 与旧内核兼容处理。
   - date: 2026-12-17 06:50:00
     note: FinaSU 升到 v2.0.6 并自动应用 4.14 兼容补丁；基础工作流改名为 chopin-kernel.yml，移除 ares 支持。
-description: 构建器已经从单工作流多管理器迁到按管理器拆分支；当前固定 Chopin 4.19 内核，FinaSU 分支解析最新可用 master CI，并补上 SELinux Hide、SUSFS v2.4.0 与旧内核兼容处理。
+description: 仓库按 BakaSU、SukiSU Nova、FinaSU 拆成独立分支，统一固定到公开 Chopin 4.14.357；每条分支各自解析最新可用管理器 CI，并分别处理驱动、SUSFS 与兼容补丁。
 cover: /img/covers/g05.webp
 tags:
   - Android
@@ -24,136 +26,120 @@ categories:
 
 这个仓库只放工作流、补丁和构建工具，不放完整内核源码。每次跑 Actions 时，才浅克隆固定提交的内核树，再把脚本、补丁和配置片段叠上去。
 
-它最早是给旧 4.14 厂商树套一层构建流程，后来一度变成 `stock / bakasu / sukisu / finasu` 共用一个管理器下拉框。现在这两套做法都停了：仓库按管理器拆成独立分支，目标内核也换成了 [LvdaoST/android_kernel_xiaomi_chopin-4.19](https://github.com/LvdaoST/android_kernel_xiaomi_chopin-4.19)。
+它最早给旧 4.14 厂商树套构建流程，后来改成 `stock / bakasu / sukisu / finasu` 共用一个管理器下拉框，再拆成三个独立分支并把内核迁到 4.19。12 月 27 日的调整把三条分支统一切回公开的 Hwhmi 4.14.357；分支仍然按管理器拆开，但内核基线不再分成两套。
 
 ## 这次更新了什么
 
-今天的大部分改动集中在 `workflow/finasu`，不是给旧的三合一工作流再加几个开关。
+这一轮不是再增加一个管理器开关，而是撤掉 4.19 实验基线，同时保留各分支对最新管理器 CI 的自动解析。
 
 | 改动 | 现在怎么做 |
 |---|---|
-| 管理器彻底分家 | `workflow/bakasu`、`workflow/finasu`、`workflow/sukisu-nova` 各自保存完整工作流、脚本和补丁，不再共用一个 `manager` 输入 |
-| 内核固定到 4.19 | 三个分支都固定到 `LvdaoST/android_kernel_xiaomi_chopin-4.19` 的同一个提交，不再从 4.14 fork 临时拉源码 |
-| FinaSU 管理器解析 | 留空 `manager_hash` 时自动找 FinaSU `master` 上最近一次真正可用的 `Build Manager` CI |
-| FinaSU 的 SELinux Hide | 移植 BakaSU 的 legacy 实现，只对通过编译验证并进入 allowlist 的 FinaSU 提交启用 |
-| 4.19 兼容处理 | 补了用户拷贝、内存、fsnotify 等兼容点；对 4.19 不支持的 FinaSU `path_hide`，在准备阶段明确关闭而不是硬塞进编译 |
-| SUSFS 变成可选项 | 固定内核本身不带 SUSFS，默认 `susfs=false`，让 FinaSU 走 tracepoint hook；需要时再叠加 4.19 的 SUSFS v2.4.0 补丁并切到 inline hook |
+| 回到公开 4.14 内核 | `workflow/bakasu`、`workflow/sukisu-nova`、`workflow/finasu` 都固定到 Hwhmi 的 Linux 4.14.357 提交 `2e4661646a635ef03ad6786ac892c6aa3eff168e` |
+| 管理器 CI 自动解析 | 每条分支只查自己对应的上游，要求管理器任务成功且产物有效；`manager_hash` 留空就选最新可用构建 |
+| 驱动与 APK 对得上 | BakaSU 和 FinaSU 用同一次 CI 的提交配置内核、下载 APK；SukiSU Nova 在开关 SUSFS 时分别锁定 `builtin-new` 或 main 驱动 |
+| 4.14 兼容处理 | SUSFS v2.4 直接使用 Hwhmi 树里的实现；FinaSU 额外应用旧 SELinux、旧 syscall、内存与路径隐藏兼容补丁 |
+| 保留独立轮询入口 | 仍是三个 `workflow/*` 分支、两套手动工作流，不在 `main` 上编译 |
 
-这里说的“可用”不是只看工作流有没有绿。当前解析器会要求 `build-manager` 和 `repack-manager` 两个 job 都成功，而且 `manager` artifact 还没过期；不满足这些条件，就不会拿一份不完整的上游 CI 来配内核。
+## 为什么继续按管理器拆分支
 
-## 为什么改成按管理器拆分支
+BakaSU、SukiSU Nova、FinaSU 都要占用内核树里的 `drivers/kernelsu` 和 `CONFIG_KSU` 命名空间，一次构建只能接入一个驱动。把它们塞回同一份工作流，只会重新制造三类冲突：
 
-BakaSU、SukiSU Nova、FinaSU 都要占用内核树里的 `drivers/kernelsu` 和 `CONFIG_KSU` 命名空间，一次构建只能接入一个驱动。以前把它们塞进同一份工作流，表面上只是多了一个下拉框，实际上每个管理器都在往同一组脚本里加自己的特例：
+- 上游 CI 名称、artifact 和接口不同；
+- 管理器 APK 与驱动的获取方式不同；
+- SUSFS hook、兼容补丁和配置约束不同。
 
-- 上游 CI 名字和 API 不同；
-- 管理器证书的获取方式不同；
-- SELinux Hide、SUSFS hook 后端和配置约束不同；
-- 管理器更新节奏不同，一个分支改坏了很容易影响另外两条路线。
+所以现在仍然是“一条分支只回答一个问题”：这个管理器配固定的 Chopin 4.14 树，能不能编出来。
 
-拆开以后，每个分支只回答一个问题：“这个管理器配这棵固定内核，能不能编出来？”
-
-`main` 现在只保留公共说明和手动工作流的注册占位，不再负责实际编译。要出包，必须选对应管理器的分支。
-
-| 分支 | 管理器 | 上游管理器 CI |
+| 分支 | 管理器 | 上游管理器来源 |
 |---|---|---|
 | `workflow/bakasu` | BakaSU | BakaSU `main` 的 `Manager CI` |
+| `workflow/sukisu-nova` | SukiSU Nova | Codeberg `zako_nya/SukiSU` 的 `manager-ci` 滚动发布 |
 | `workflow/finasu` | FinaSU | FinaSU `master` 的 `Build Manager` |
-| `workflow/sukisu-nova` | SukiSU Nova | Codeberg 上的 `manager-ci` |
 
-这样就少了一个“本次到底编了谁”的状态变量。分支名、产物名、补丁集和 `build-info.txt` 从开始到结束都指向同一个管理器。
+三条分支可以用 `kernel_ref` 覆盖默认内核提交，也可以手动指定管理器提交哈希；区别在于各上游能不能回查旧构建，以及驱动的选择方式。
 
-## FinaSU 分支现在做什么
+## 三条分支分别做什么
 
-`workflow/finasu` 只构建 Chopin（MT6891）的 FinaSU 内核。当前固定信息是：
+### BakaSU：驱动替换成同次 CI 提交
+
+`workflow/bakasu` 分页检查 BakaSU `main` 已完成的 push 运行，要求 `repack-manager (release, mobile)` 成功，并且 `Manager-release` artifact 尚未过期。上游无关任务失败时，只要管理器任务和产物有效，构建器仍会接受这次运行。
+
+拿到提交后，它不再优先使用 Hwhmi 树里自带的旧 BakaSU 子模块，而是拉取同一个 CI 提交并替换 `drivers/kernelsu`，再通过 `patches/bakasu-susfs-v2.4.0.patch` 应用旧内核兼容修改。补丁不能干净应用时直接失败，不会拿旧驱动硬配新 APK。
+
+SUSFS 默认开启，使用 `CONFIG_KSU_SUSFS=y`；关闭后改用 BakaSU manual hooks。下载私有 artifact 需要给构建仓库配置有 `Baka-SU/BakaSU` Actions 读取权限的 `MANAGER_GITHUB_TOKEN`。
+
+### SukiSU Nova：滚动发布只校验当前构建
+
+`workflow/sukisu-nova` 从 Codeberg 的 `manager-ci` 发布读取当前 main 构建号、提交、运行号和 `arm64-v8a-release.apk`，同时校验发布里的 branch 元数据与 SHA-256。
+
+驱动分两条路线：
+
+- 开启 SUSFS：在构建时动态解析并锁定最新的 `builtin-new` 提交，使用 SUSFS Inline hooks，避免准备和编译阶段拿到两个不同的分支头。
+- 关闭 SUSFS：使用 Manager CI 返回的 main 提交作为驱动，并启用 `KSU_TAMPER_SYSCALL_TABLE`。
+
+滚动发布不保存旧构建映射，所以这里的 `manager_hash` 只能校验当前发布是否对应指定提交，不能像 BakaSU 和 FinaSU 那样回查旧 CI。SukiSU 内置 KPM 需要 Linux 5.10+，在 4.14 上会强制关闭；需要 KPM 时改走完整工作流里的 KPatch-Next。
+
+### FinaSU：兼容补丁最多，SUSFS 不能关
+
+`workflow/finasu` 只查 FinaSU `master` 的 `Build Manager`。候选必须同时满足 `build-manager` 与 `repack-manager` 成功、`manager` artifact 未过期且里面包含 `*-release.apk`。工作流把 APK 和证书绑定到同一次 CI，直接从 APK 提取 `KSU_EXPECTED_SIZE/HASH`，不依赖可能被删除的 GitHub Release。
+
+当前 FinaSU 上游面向更新的内核，准备脚本会按需给 4.14 树应用四组兼容修改：
 
 ```text
-kernel: LvdaoST/android_kernel_xiaomi_chopin-4.19
-commit: afdd1c16ad56462eea06bf944eeb8c63f77cb116
-manager: LyraVoid/FinaSU
+patches/finasu-4.14-legacy-selinux.patch
+patches/finasu-pre-5.10-patch-memory.patch
+patches/finasu-pre-5.10-susfs-compat.patch
+patches/finasu-pre-5.6-path-hide.patch
 ```
 
-### 管理器版本从 CI 取，不从语义版本猜
+这些补丁处理旧 SELinux policy API、pre-4.17 syscall ABI、旧 fsnotify、页表与内存刷新、nofault 用户拷贝和旧 SUSFS 调用点。`path_hide` 在缺少 `openat2` 的旧内核上由 FinaSU 自带 stub 报告为不支持。
 
-FinaSU 管理器并不是简单下载一个最新 Release。构建开始时会先确定一次可用的上游 CI，再从同一次 CI 的 artifact 里取 APK，并从这份 APK 提取证书信息。
+移植过来的 BakaSU legacy SELinux Hide 不是无条件启用。准备脚本只对 `patches/finasu-bakasu-selinux-hide-4.14.allowlist` 中的 FinaSU 提交尝试应用，结果写入 `selinux_hide`；其他提交继续普通构建并记录 `unavailable`。
 
-`manager_hash` 留空时，会自动找 `master` 上最近一次可用的 `Build Manager`；手动指定 7–40 位提交哈希时，这个哈希必须对应 `master` 上一次可用 CI。APK 和证书必须来自同一次 CI，不能拿旧包配新证书。
-
-新旧判断也比较 APK 文件名里的 Android 构建号，不比较 tag 或语义版本。FinaSU 的版本字符串看起来更直观，但构建号才对应它实际上传的那次 CI。
-
-这套解析需要仓库配置 `MANAGER_GITHUB_TOKEN`，并给 token 读取 `LyraVoid/FinaSU` Actions 的权限。工作流只手动触发，不会定时轮询上游。
-
-### SELinux Hide 走编译验证过的 allowlist
-
-4.19 这棵树用的是旧 SELinux policy 布局，不能直接吃 FinaSU 面向新内核的原生实现。构建器把 BakaSU 的 legacy SELinux Hide 移植了过来，但不是对所有 FinaSU 提交无条件打补丁。
-
-`patches/finasu-bakasu-selinux-hide-4.14.allowlist` 记录已经通过本轮 Chopin 4.19 编译验证的提交，目前有：
-
-```text
-4a9b5d6a775c29c727e282f2fea658879f93d964
-708bf72d7864dbcb3c20ff79f09b756e5ce587eb
-```
-
-命中 allowlist 时，产物会记录 `selinux_hide=bakasu-legacy`。没有命中的提交也不会被一票否决：普通内核构建继续跑，只在 `build-info.txt` 里标记 `selinux_hide=unavailable`。这样上游更新管理器后，可以先拿到基础构建结果，再决定要不要把新提交加入验证名单。
-
-### 4.19 缺的 API 不再硬塞
-
-旧内核移植最怕“补丁能打上，但语义不对”。这一轮遇到不支持的接口时，处理方式是明确降级或关闭：
-
-- FinaSU 的 `path_hide` 假设了更新的内核接口。4.19 树里检测到对应文件时，准备脚本会应用兼容补丁把它关掉，避免留下一个能编译却无法工作的路径隐藏实现。
-- 用户拷贝改用 4.19 已有的 nofault helper，不再把 4.14 的旧补丁原样带过来。
-- SELinux Hide 只对 allowlist 内的提交启用，未知版本继续完成普通构建。
-- `build-info.txt` 会记录管理器提交、构建号、CI 地址、内核提交和 `selinux_hide` 状态，排错时不靠猜。
-
-### SUSFS 默认关闭，按需叠加
-
-固定内核树本身不含 SUSFS，所以 FinaSU 分支的 `susfs` 默认值是 `false`。这个状态下 FinaSU 使用 tracepoint hook，NoMount、扩展 NETFILTER 等非 SUSFS 功能仍然可以单独开关。
-
-需要 SUSFS 时，在完整工作流里打开 `susfs=true`。构建会先给 4.19 树应用 SUSFS v2.4.0 兼容补丁，再让 FinaSU 使用 inline hook，并检查 `CONFIG_KSU_SUSFS` 和对应功能项是否真的落进 `.config`。这不是只改一个 Kconfig 开关；补丁、hook 后端和驱动配置必须一起对上。
-
-目前的验证边界仍然是编译、配置和打包。没有在真机上做完整运行时回归，因此 SUSFS、SELinux Hide、路径隐藏这些行为不能只凭“构建成功”就下结论。
+Hwhmi 4.14 源码已经带 SUSFS v2.4，因此不再叠加 4.19 的 SUSFS 补丁。FinaSU 在 4.14 上必须开启 SUSFS 并使用 Inline hooks，工作流默认值也是 `susfs=true`。下载私有 artifact 同样需要具备 `LyraVoid/FinaSU` Actions 读取权限的 `MANAGER_GITHUB_TOKEN`。
 
 ## 一次构建发生了什么
 
-基础构建的步骤可以概括成这条链：
+三条分支的骨架一致，差别集中在管理器准备阶段：
 
-1. 检出当前管理器分支的工作流、脚本和补丁。
-2. 解析 FinaSU 上游 CI，下载同一次 CI 的 APK 并提取管理器证书。
-3. 拉取固定提交的 `android_kernel_xiaomi_chopin-4.19`，初始化子模块。
-4. 把构建脚本、补丁和配置片段覆盖到内核树，替换仓库里自带的 KSU 驱动。
-5. 按输入准备 SUSFS、NoMount、Droidspaces、NETFILTER 等能力。
-6. 合并配置并编译，最后校验产物配置，写入 `build-info.txt` 和校验和。
+1. 检出对应 `workflow/*` 分支里的工作流、脚本和补丁。
+2. 按分支解析管理器上游，下载 APK，并锁定驱动提交；需要证书时从同一个 APK 提取。
+3. 拉取固定的 Hwhmi Chopin 4.14.357 提交并初始化子模块。
+4. 替换内核树里的 KSU 驱动，按管理器应用兼容补丁。
+5. 合并 SUSFS、NoMount、Droidspaces、NETFILTER 和可选增强功能配置。
+6. 编译、检查产物配置，写入 `build-info.txt` 与校验和。
 
-内核源码仍然不在构建器仓库里。构建器负责的是固定版本、补丁顺序、配置门禁和产物说明；源码本身来自独立 fork。
+构建器负责固定版本、补丁顺序、配置门禁和产物说明；完整内核源码仍然来自独立仓库。
 
 ## 两个工作流
 
-每个管理器分支都有两套入口，都只能手动 `workflow_dispatch`。
+每个管理器分支都保留两套只能手动 `workflow_dispatch` 的入口。
 
 | 工作流 | 用途 | 主要产物 |
 |---|---|---|
 | `chopin-kernel.yml` | 先验证驱动、配置和基础功能能不能过 | `Image.gz-dtb`、`.config`、`build-info.txt`、`checksums.txt`、构建日志、同次 CI 的管理器 APK |
 | `build-kernel-features.yml` | 叠加 Re:Kernel、KPatch-Next / KPM，并生成 AnyKernel3 | AnyKernel3 zip、完整日志、配置、诊断信息和发布包 |
 
-基础工作流适合定位“是管理器和内核不兼容，还是附加功能把配置带坏了”；完整工作流适合出可以直接刷入的 AK3 包。每次完整构建成功后，新的 AK3 会更新仓库的 `latest-ak3` Release。
+基础工作流适合判断问题出在管理器、内核还是附加功能；完整工作流适合出可以直接刷入的 AK3。每次完整构建成功后，新的 AK3 会更新仓库的 `latest-ak3` Release。
 
-## FinaSU 的输入项
+## 常用输入
+
+三个分支的附加功能输入基本一致，管理器和 SUSFS 需要分开看。
 
 | 输入 | 默认值 | 说明 |
 |---|---|---|
-| `manager_hash` | 空 | FinaSU `master` CI 的 7–40 位提交哈希；留空表示自动选最近一次可用 CI |
-| `susfs` | `false` | 是否叠加 4.19 的 SUSFS v2.4.0 补丁；关闭时使用 tracepoint hook |
-| `nomount` | `true` | 以内置方式集成 NoMount；GKI 才用的可加载模块方案不在这里 |
-| `nomount_ref` | 空 | 留空按脚本默认版本 `v2.3.1` 拉取 |
-| `netfilter` | `true` | 合并扩展 NETFILTER 配置，补 nftables、桥接过滤、IPv6 NAT 和常用 xt 模块 |
-| `droidspaces` | `false` | 是否合并 Droidspaces-OSS 容器支持配置 |
+| `manager_hash` | 空 | 留空取最新可用构建；BakaSU 查 main CI，FinaSU 查 master CI，SukiSU 只校验当前滚动发布 |
+| `susfs` | `true` | 三条分支默认都开启；FinaSU 在 4.14 上关闭会直接失败 |
+| `kernel_ref` | 空 | 留空固定到 Hwhmi 4.14.357；可指定其他分支、标签或提交 |
+| `nomount` | `true` | 按非 GKI built-in 方式集成；版本默认 `v2.3.1` |
+| `netfilter` | `true` | 合入 nftables、桥接过滤、IPv6 NAT 和常用 xt 扩展 |
+| `droidspaces` | `false` | 是否合并 Droidspaces-OSS 配置 |
 | `integrations` | `rekernel+kpatch` | 完整工作流可选 `rekernel`、`kpatch` 或两者都开 |
-| `rekernel_ref` | 空 | 完整工作流使用的 Re:Kernel 版本；留空按脚本默认值 |
-| `kpatch_ref` | 空 | KPatch-Next 的 ref；留空按脚本默认值 |
 | `kpms` | 空 | 要嵌入镜像的 KPM 名称，逗号分隔 |
-| `strict_warnings` | `false` | 是否把编译警告当作错误；第一次跑建议保持关闭 |
+| `strict_warnings` | `false` | 是否把编译警告当作错误 |
 | `localversion` | 空 | 自定义内核版本后缀 |
 
-这里不再有 `manager` 输入，因为分支已经决定了管理器。`susfs=false` 也不等于“功能残缺”：它只是固定的 FinaSU 4.19 默认组合，NoMount 和 NETFILTER 仍可正常工作。
+这里没有 `manager` 输入：选哪条分支，就已经决定本次构建接入哪个管理器。
 
 ## 产物里应该看什么
 
@@ -161,39 +147,30 @@ FinaSU 管理器并不是简单下载一个最新 Release。构建开始时会�
 |---|---|
 | `Image.gz-dtb` | 基础工作流直接编译出的内核 |
 | `.config` | 确认 `CONFIG_KSU`、hook 后端、SUSFS 和各集成项是否真的生效 |
-| `build-info.txt` | 一眼确认管理器提交、构建号、CI 地址、内核提交、功能开关和 `selinux_hide` |
+| `build-info.txt` | 核对管理器构建号、提交、CI 地址、驱动提交、内核提交、SUSFS 与兼容功能状态 |
 | `checksums.txt` | 对内核、配置和构建信息做 SHA-256 / MD5 校验 |
-| `chopin-AnyKernel3-*.zip` | 完整工作流打出的可刷入包；解压后还能检查 `anykernel.sh` 和镜像内的管理器标识 |
-| `latest-ak3` Release | 最近一次成功的完整构建，不需要去 Actions 里翻 artifact |
+| `chopin-AnyKernel3-*.zip` | 完整工作流打出的可刷入包；可继续检查 `anykernel.sh` 和管理器标识 |
+| `latest-ak3` Release | 最近一次成功的完整构建 |
 
-排查“管理器不认内核”时，先看 AK3 里到底装了谁：`anykernel.sh` 的 `kernel.string`、`Image.gz-dtb` 里的管理器版本字符串、`build-info.txt` 的管理器提交和证书信息应该互相对得上。只看 Release 名字或安装后的管理器提示，很容易被旧包误导。
-
-## 常用组合
-
-| 目标 | 建议输入 |
-|---|---|
-| FinaSU 基础基线 | 默认值：`susfs=false`、`nomount=true`、`netfilter=true` |
-| FinaSU + SUSFS | 打开 `susfs=true`，其余先保持默认 |
-| FinaSU + Re:Kernel + KPatch | 完整工作流，`integrations=rekernel+kpatch` |
-| 带指定 KPM 的 AK3 | 完整工作流，按需填写 `kpms` |
-| 只验证一个变量 | 先跑基础工作流，再只改一个输入复测 |
+排查“管理器不认内核”时，先对齐 `build-info.txt` 里的管理器提交和驱动提交，再检查 AK3 的 `kernel.string`、镜像内版本字符串和证书信息。只改工作流名字或只换 APK，都可能留下不匹配的驱动。
 
 ## 几个容易踩的点
 
-- 不要在 `main` 上点运行。那里只注册了手动入口，真正构建必须切到对应的 `workflow/*` 分支。
-- `manager_hash` 是 FinaSU 上游 CI 提交，不是管理器 Release tag；留空才会自动解析。
-- APK 和证书必须来自同一次 CI。只换 APK、不换证书，内核仍然不会认这个管理器。
-- FinaSU 的 SELinux Hide 只对 allowlist 内的提交生效；看到 `selinux_hide=unavailable` 是预期的降级结果，不是构建脚本漏打补丁。
-- 固定内核默认没有 SUSFS。打开 `susfs=true` 后要同时检查补丁、inline hook 和 `.config`，不能只确认 workflow 变绿。
-- 真机上的隐藏效果无法由 CI 代替验证。先备份 boot，确认能开机、Root 和模块正常，再判断功能是否可用。
+- 不要在 `main` 上点运行。那里只保留公共说明和手动入口占位，真正构建必须切到对应的 `workflow/*` 分支。
+- 三条分支现在都回到 Linux 4.14.357，不再固定 `android_kernel_xiaomi_chopin-4.19`。
+- `manager_hash` 的含义随分支变化。SukiSU 的滚动发布没有旧构建映射，只能用它核对当前 main 提交。
+- BakaSU 和 FinaSU 的私有 CI artifact 需要 `MANAGER_GITHUB_TOKEN`；没有对应权限时不要绕过解析器硬配 Release。
+- FinaSU 在 4.14 上关闭 SUSFS 不受支持；`path_hide` 也会明确报告不可用，不能把编译通过当成该功能可用。
+- SukiSU 内置 KPM 在 4.14 上关闭，需要 KPM 时使用完整工作流里的 KPatch-Next。
+- 当前验证边界是构建脚本、配置和打包，没有覆盖所有机型的真机运行时回归。刷入前先备份 boot，再确认能开机、Root 和管理器正常。
 
 ## 怎么跑
 
-进入仓库的 Actions，先切到对应的管理器分支：
+进入仓库的 Actions，先切到管理器分支：
 
-1. 想试 FinaSU，选择 `workflow/finasu`。
-2. 先跑 `Build Chopin kernel (FinaSU)`，保持默认输入，确认能拿到 `Image.gz-dtb`、`.config` 和 `build-info.txt`。
-3. 需要直接刷入时，再跑完整工作流，选择 `integrations` 和可选的 `kpms`。
+1. BakaSU、SukiSU Nova、FinaSU 分别选择 `workflow/bakasu`、`workflow/sukisu-nova`、`workflow/finasu`。
+2. 先跑 `chopin-kernel.yml`，保持默认输入，确认能拿到 `Image.gz-dtb`、`.config` 和 `build-info.txt`。
+3. 需要直接刷入时，再跑 `build-kernel-features.yml`，选择 `integrations` 和可选的 `kpms`。
 4. 下载后先读 `build-info.txt`，再核对 `.config` 与 AK3 包内标识，最后才进设备测试。
 
-这套构建器现在更像三条独立的小流水线，而不是一个包办所有管理器的万能面板。代价是要切分支，换来的是每次构建的身份、补丁和输入都能对得上。
+这套构建器仍是三条独立流水线，不是包办所有管理器的万能面板。代价是要切分支，换来的是每次构建的管理器、驱动、补丁和配置都能对得上。

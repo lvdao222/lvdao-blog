@@ -3,11 +3,13 @@ title: BRENE 汉化：给 KernelSU 模块的 WebUI 加上中文
 link: brene-zh
 catalog: true
 date: 2026-11-26 20:00:00
-updated: 2026-12-17 06:50:00
+updated: 2026-12-27 12:00:00
 history:
+  - date: 2026-12-27 12:00:00
+    note: 同步上游 v0.0.79：恢复已验证启动哈希伪装，新增 BreZygisk Unmount 与隐藏 ADB socket，补齐新增功能和错误提示的中文文案，并保留 fork 兼容修复。
   - date: 2026-12-17 06:50:00
     note: 同步上游 v0.0.78：支持 SUSFS 2.2.0–2.5.0，新增 post-boot 阶段，并把 mksh、shebang 与非标准 /sdcard 隐藏修复迁到新阶段。
-description: Fork 了 BRENE（带 SUSFS 支持的 KernelSU Root 隐藏模块），同步上游 v0.0.78；提供简体中文 WebUI 和中英文切换，并保留 mksh、shebang 与非标准 /sdcard 路径隐藏修复。
+description: Fork 了 BRENE（带 SUSFS 支持的 KernelSU Root 隐藏模块），同步上游 v0.0.79；提供简体中文 WebUI 和中英文切换，保留 mksh、shebang 与非标准 /sdcard 路径隐藏修复。
 cover: /img/covers/closeup.webp
 tags:
   - 汉化
@@ -20,18 +22,18 @@ categories:
 
 仓库：[lvdao222/BRENE](https://github.com/lvdao222/BRENE)
 
-BRENE 是一个带 SUSFS 支持的 KernelSU Root 隐藏模块。这个仓库是它的简体中文 fork，当前同步基线为上游 **v0.0.78**，fork 版本也是 **v0.0.78**。
+BRENE 是一个带 SUSFS 支持的 KernelSU Root 隐藏模块。这个仓库是它的简体中文 fork，当前同步基线为上游 **v0.0.79**，fork 版本也是 **v0.0.79**。
 
 ## 这次更新了什么
 
-v0.0.78 跟随上游更新了一批功能，同时把之前分散的 fork 修复迁到了新的 `post-boot.sh` 阶段：
+v0.0.79 跟随上游恢复并新增了一批功能，WebUI 里的新开关、说明和错误提示也补齐了中英文文案：
 
 | 改动 | 现在怎么用 |
 |---|---|
-| 上游 v0.0.78 | 支持 SUSFS 2.2.0–2.5.0，更新检测向量与推荐项 |
-| post-boot 阶段 | 上游新增的执行阶段；fork 的 mksh / POSIX、脚本 shebang、非标准 `/sdcard` 隐藏修复迁到这里 |
-| WebUI 精简 | 移除已下线的模块条目和已验证启动哈希伪装 |
-| 署名与声明 | 设置页展示汉化维护者署名、修改声明与源码入口，发布包附带 AGPL-3.0 `LICENSE` |
+| 上游 v0.0.79 | 恢复已验证启动哈希伪装，新增 BreZygisk Unmount 和隐藏 ADB socket |
+| 检测与界面 | 更新模块检测列表和 WebUI 界面 |
+| 中英文文案 | 补齐新增功能、说明和错误提示的中英文文本，`Strong Keyboxes` 作为固定英文名保留 |
+| fork 兼容修复 | 继续保留 mksh / POSIX、脚本 shebang、非标准 `/sdcard` 路径隐藏修复，并维持递增的 `versionCode` |
 
 ## 做了什么
 
@@ -48,7 +50,7 @@ v0.0.78 跟随上游更新了一批功能，同时把之前分散的 fork 修复
 
 已经装过本模块的用户更新后可以直接热重载，不用重启。模块管理器会通过 `update.json` 检查新版本。
 
-本模块的内核需要已经集成 SUSFS。上游 v0.0.78 列明支持 SUSFS 2.2.0、2.3.0、2.4.0 和 2.5.0，其他版本能不能用取决于对应内核的实现。
+本模块的内核需要已经集成 SUSFS。上游 v0.0.79 列明支持 SUSFS 2.2.0、2.3.0、2.4.0 和 2.5.0，其他版本能不能用取决于对应内核的实现。
 
 ## 跟进上游
 
