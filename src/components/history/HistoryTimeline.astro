@@ -1,0 +1,320 @@
+---
+import PageIntro from '@components/common/PageIntro.astro';
+import SakuraSVG from '@components/svg/SakuraSvg';
+import { siteTimezone } from '@lib/config/site';
+import { formatForSeo } from '@lib/date';
+import type { HistoryCounts, HistoryKind, HistoryYearGroup } from '@lib/history';
+import { formatInTimeZone } from 'date-fns-tz';
+import type { TranslationKey } from '@/i18n';
+import { t } from '@/i18n';
+
+interface Props {
+  locale: string;
+  groups: HistoryYearGroup[];
+  counts: HistoryCounts;
+  stats: { value: string | number; label: string }[];
+}
+
+const { locale, groups, counts, stats } = Astro.props;
+
+const kindLabelKeys: Record<HistoryKind, TranslationKey> = {
+  post: 'history.kind.post',
+  update: 'history.kind.update',
+  site: 'history.kind.site',
+};
+
+const filterOptions: { id: 'all' | HistoryKind; key: TranslationKey; count: number }[] = [
+  { id: 'all', key: 'history.all', count: counts.all },
+  { id: 'post', key: 'history.kind.post', count: counts.post },
+  { id: 'update', key: 'history.kind.update', count: counts.update },
+  { id: 'site', key: 'history.kind.site', count: counts.site },
+];
+
+const dayLabel = (date: Date) => formatInTimeZone(date, siteTimezone, 'MM/dd');
+const timeLabel = (date: Date) => {
+  const value = formatInTimeZone(date, siteTimezone, 'HH:mm');
+  return value === '00:00' ? '' : value;
+};
+const anchorId = (id: string) => `event-${id.replace(/[^a-zA-Z0-9_-]+/g, '-')}`;
+---
+
+<div class="index-surface shadow-box history-surface" data-history-root>
+  <PageIntro stats={stats}>
+    <div class="index-tabs" slot="tools" role="group" aria-label={t(locale, 'history.filter')}>
+      {filterOptions.map((filter) => (
+        <button
+          type="button"
+          data-history-filter={filter.id}
+          aria-pressed={filter.id === 'all' ? 'true' : 'false'}
+        >
+          {t(locale, filter.key)}<sup>{filter.count}</sup>
+        </button>
+      ))}
+    </div>
+  </PageIntro>
+
+  <p class="history-lead">{t(locale, 'history.lead')}</p>
+
+  {groups.length > 0 ? (
+    <div class="history-years">
+      {groups.map(({ year, events }) => (
+        <section class="history-year motion-reveal" id={`year-${year}`} data-history-year>
+          <h2 class="year-rule">
+            <SakuraSVG className="year-rule-bloom" />
+            <span>{year}</span>
+            <small data-history-count data-count-template={t(locale, 'history.yearCount', { count: '#' })}>
+              {t(locale, 'history.yearCount', { count: events.length })}
+            </small>
+          </h2>
+          <ol class="history-list">
+            {events.map((event) => {
+              const time = timeLabel(event.date);
+              return (
+                <li
+                  class="history-item"
+                  id={anchorId(event.id)}
+                  data-history-item
+                  data-kind={event.kind}
+                >
+                  <time class="history-date" datetime={formatForSeo(event.date)}>
+                    <span class="history-day">{dayLabel(event.date)}</span>
+                    {time && <span class="history-time">{time}</span>}
+                  </time>
+                  <span class="history-marker" aria-hidden="true" />
+                  <article class="history-card">
+                    <div class="history-meta">
+                      <span class="history-badge">{t(locale, kindLabelKeys[event.kind])}</span>
+                      {event.href && (
+                        <span class="history-context">
+                          {t(locale, event.kind === 'post' ? 'history.publishedPost' : 'history.updatedPost')}
+                        </span>
+                      )}
+                    </div>
+                    <h3 class="history-title">
+                      {event.href ? <a href={event.href}>{event.title}</a> : event.title}
+                    </h3>
+                    <p class="history-note">{event.note}</p>
+                    {event.href && (
+                      <a class="history-read" href={event.href}>
+                        {t(locale, 'history.readPost')} <span aria-hidden="true">→</span>
+                      </a>
+                    )}
+                  </article>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      ))}
+    </div>
+  ) : (
+    <p class="text-muted-foreground">{t(locale, 'history.empty')}</p>
+  )}
+</div>
+
+<style>
+  .history-lead {
+    max-width: 44rem;
+    margin: -0.25rem 0 1.5rem;
+    font-size: 0.875rem;
+    line-height: 1.8;
+    color: hsl(var(--muted-foreground));
+  }
+  .history-years > .history-year:first-child .year-rule {
+    margin-top: 0;
+  }
+  .history-year {
+    scroll-margin-top: 5rem;
+  }
+  .history-list {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .history-list::before {
+    position: absolute;
+    top: 0.9rem;
+    bottom: 0.9rem;
+    left: calc(3.5rem + 0.75rem + 0.625rem - 0.5px);
+    width: 1px;
+    content: '';
+    background: linear-gradient(
+      to bottom,
+      hsl(var(--primary) / 0.45),
+      hsl(var(--border)) 18%,
+      hsl(var(--border)) 82%,
+      transparent
+    );
+  }
+  .history-item {
+    --history-accent: hsl(var(--primary));
+    display: grid;
+    grid-template-columns: 3.5rem 1.25rem minmax(0, 1fr);
+    column-gap: 0.75rem;
+    align-items: start;
+    scroll-margin-top: 6rem;
+  }
+  .history-item[data-kind='update'] {
+    --history-accent: hsl(338 68% 64%);
+  }
+  .history-item[data-kind='site'] {
+    --history-accent: hsl(258 52% 64%);
+  }
+  :global(.dark) .history-item[data-kind='update'] {
+    --history-accent: hsl(338 72% 70%);
+  }
+  :global(.dark) .history-item[data-kind='site'] {
+    --history-accent: hsl(258 60% 72%);
+  }
+  .history-item[hidden],
+  .history-year[hidden] {
+    display: none;
+  }
+  .history-date {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    padding-top: 0.95rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+    color: hsl(var(--muted-foreground));
+  }
+  .history-day {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: hsl(var(--foreground) / 0.78);
+  }
+  .history-time {
+    margin-top: 0.15rem;
+    font-size: 0.6875rem;
+  }
+  .history-marker {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    justify-content: center;
+    padding-top: 1rem;
+  }
+  .history-marker::before {
+    box-sizing: border-box;
+    width: 0.625rem;
+    height: 0.625rem;
+    content: '';
+    background: hsl(var(--card));
+    border: 2px solid var(--history-accent);
+    border-radius: 9999px;
+    transition:
+      background-color 180ms var(--ease-out-quart),
+      box-shadow 180ms var(--ease-out-quart);
+  }
+  .history-item[data-kind='update'] .history-marker::before,
+  .history-item[data-kind='site'] .history-marker::before {
+    background: var(--history-accent);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--history-accent) 16%, transparent);
+  }
+  .history-card {
+    min-width: 0;
+    padding: 0.85rem 1rem;
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border) / 0.85);
+    border-radius: 0.9rem;
+    transition:
+      border-color 180ms var(--ease-out-quart),
+      box-shadow 180ms var(--ease-out-quart),
+      transform 180ms var(--ease-out-quart);
+  }
+  .history-item:target .history-card {
+    border-color: color-mix(in oklab, var(--history-accent) 55%, hsl(var(--border)));
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .history-item:not([hidden]):hover .history-card {
+      border-color: color-mix(in oklab, var(--history-accent) 42%, hsl(var(--border)));
+      box-shadow: 0 8px 24px -18px color-mix(in oklab, var(--history-accent) 70%, transparent);
+    }
+    :global(html:not([data-motion='reduced'])) .history-item:not([hidden]):hover .history-card {
+      transform: translateY(-1px);
+    }
+  }
+  .history-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.55rem;
+    margin-bottom: 0.35rem;
+  }
+  .history-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.12rem 0.55rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--history-accent);
+    background: color-mix(in oklab, var(--history-accent) 11%, transparent);
+    border-radius: 9999px;
+  }
+  .history-context {
+    font-size: 0.6875rem;
+    color: hsl(var(--muted-foreground));
+  }
+  .history-title {
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.6;
+    color: hsl(var(--foreground) / 0.9);
+    overflow-wrap: anywhere;
+  }
+  .history-title a {
+    color: inherit;
+    transition: color 160ms var(--ease-out-quart);
+  }
+  .history-title a:is(:hover, :focus-visible) {
+    color: var(--index-ink);
+  }
+  .history-note {
+    margin-top: 0.3rem;
+    font-size: 0.84rem;
+    line-height: 1.75;
+    color: hsl(var(--muted-foreground));
+    overflow-wrap: anywhere;
+  }
+  .history-read {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    margin-top: 0.55rem;
+    font-size: 0.75rem;
+    color: var(--index-ink);
+  }
+  .history-read:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .history-surface :is(a, button):focus-visible {
+    outline: 2px solid hsl(var(--primary));
+    outline-offset: 2px;
+    border-radius: 0.25rem;
+  }
+  @media (width <= 767px) {
+    .history-item {
+      grid-template-columns: 2.6rem 0.85rem minmax(0, 1fr);
+      column-gap: 0.55rem;
+    }
+    .history-list::before {
+      left: calc(2.6rem + 0.55rem + 0.425rem - 0.5px);
+    }
+    .history-day {
+      font-size: 0.75rem;
+    }
+    .history-card {
+      padding: 0.75rem 0.85rem;
+    }
+    .history-title {
+      font-size: 0.94rem;
+    }
+  }
+</style>

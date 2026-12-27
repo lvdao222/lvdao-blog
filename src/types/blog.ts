@@ -11,6 +11,8 @@ export interface BlogSchema {
   link?: string;
   date: Date;
   updated?: Date;
+  /** Explicit revision log; falls back to `updated` when omitted. */
+  history?: BlogRevision[];
   cover?: string;
   tags?: string[];
   subtitle?: string;
@@ -33,13 +35,19 @@ export interface BlogSchema {
   colophon?: ColophonEntry[];
 }
 
+export interface BlogRevision {
+  date: Date;
+  note: string;
+}
+
 /**
  * Blog post schema INPUT type - before Zod transforms.
  * gray-matter parses YAML dates as Date objects, so date fields accept both.
  */
-export interface BlogSchemaInput extends Omit<BlogSchema, 'date' | 'updated'> {
+export interface BlogSchemaInput extends Omit<BlogSchema, 'date' | 'updated' | 'history'> {
   date: string | Date;
   updated?: string | Date;
+  history?: { date: string | Date; note: string }[];
 }
 
 /**

@@ -50,6 +50,14 @@ const blogCollection = defineCollection({
     link: z.string().optional(),
     date: dateInSiteTimezone,
     updated: dateInSiteTimezone.optional(),
+    history: z
+      .array(
+        z.object({
+          date: dateInSiteTimezone,
+          note: z.string(),
+        }),
+      )
+      .optional(),
     cover: z.string().optional(),
     tags: z.array(z.string()).optional(),
     // Preserve compatibility with posts migrated from Hexo.

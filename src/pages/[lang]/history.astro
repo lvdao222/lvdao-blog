@@ -1,0 +1,14 @@
+---
+import { getLocaleStaticPaths } from '../_shared/utils';
+import HistoryPage from '../history.astro';
+
+export const getStaticPaths = getLocaleStaticPaths;
+
+interface Props {
+  locale: string;
+}
+
+const { locale } = Astro.props;
+---
+
+<HistoryPage locale={locale} />

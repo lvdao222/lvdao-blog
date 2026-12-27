@@ -574,6 +574,10 @@ navigation:
         nameKey: nav.archives
         path: /archives
         icon: ri:archive-2-fill
+      - name: 更新历史
+        nameKey: nav.history
+        path: /history
+        icon: ri:history-line
   - name: 关于
     nameKey: nav.about
     path: /about

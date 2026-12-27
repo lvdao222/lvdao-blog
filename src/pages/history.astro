@@ -1,0 +1,67 @@
+---
+import HistoryTimeline from '@components/history/HistoryTimeline.astro';
+import HomeSider from '@components/layout/HomeSider.astro';
+import Cover from '@components/ui/cover/Cover.astro';
+import Layout from '@layouts/Layout.astro';
+import TwoColumnLayout from '@layouts/TwoColumnLayout.astro';
+import { siteConfig, siteTimezone } from '@lib/config/site';
+import { getSortedPosts } from '@lib/content';
+import { getPostSlug } from '@lib/content/locale';
+import { parseDateInSiteTimezone } from '@lib/date';
+import { collectPostHistoryEvents, collectSiteHistoryEvents, countHistoryEvents, groupHistoryByYear } from '@lib/history';
+import { encodeSlug } from '@lib/url';
+import { siteHistory } from '@/data/site-history';
+import { defaultLocale, localizedPath, t } from '@/i18n';
+
+interface Props {
+  locale?: string;
+}
+
+const { locale = defaultLocale } = Astro.props;
+const posts = await getSortedPosts(locale);
+
+const postEvents = collectPostHistoryEvents(
+  posts.map((post) => ({
+    slug: getPostSlug(post),
+    title: post.data.title,
+    description: post.data.description,
+    date: post.data.date,
+    updated: post.data.updated,
+    history: post.data.history,
+  })),
+  (slug) => localizedPath(`/post/${encodeSlug(slug)}`, locale),
+  t(locale, 'history.updatedFallback'),
+);
+const siteEvents = collectSiteHistoryEvents(
+  siteHistory.map((entry) => ({
+    date: parseDateInSiteTimezone(entry.date),
+    title: entry.title,
+    note: entry.note,
+  })),
+);
+const events = [...postEvents, ...siteEvents];
+const groups = groupHistoryByYear(events, siteTimezone);
+const counts = countHistoryEvents(events);
+const revisedArticles = new Set(postEvents.filter((event) => event.kind === 'update').map((event) => event.href)).size;
+const stats = [
+  { value: counts.all, label: t(locale, 'history.events') },
+  { value: revisedArticles, label: t(locale, 'history.revisedArticles') },
+  { value: counts.site, label: t(locale, 'history.siteChanges') },
+];
+const title = `${t(locale, 'history.title')} | ${siteConfig.title}`;
+const description = t(locale, 'history.lead');
+---
+
+<Layout locale={locale} title={title} description={description}>
+  <TwoColumnLayout showPostFooter={false}>
+    <Cover compact slot="cover" title={t(locale, 'history.title')} />
+    <HomeSider slot="sider" />
+    <HistoryTimeline locale={locale} groups={groups} counts={counts} stats={stats} />
+  </TwoColumnLayout>
+</Layout>
+
+<script>
+  import { setupHistoryFilter } from '@lib/history-filter';
+
+  setupHistoryFilter();
+</script>

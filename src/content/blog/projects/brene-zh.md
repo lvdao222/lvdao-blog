@@ -4,6 +4,9 @@ link: brene-zh
 catalog: true
 date: 2026-11-26 20:00:00
 updated: 2026-12-17 06:50:00
+history:
+  - date: 2026-12-17 06:50:00
+    note: 同步上游 v0.0.78：支持 SUSFS 2.2.0–2.5.0，新增 post-boot 阶段，并把 mksh、shebang 与非标准 /sdcard 隐藏修复迁到新阶段。
 description: Fork 了 BRENE（带 SUSFS 支持的 KernelSU Root 隐藏模块），同步上游 v0.0.78；提供简体中文 WebUI 和中英文切换，并保留 mksh、shebang 与非标准 /sdcard 路径隐藏修复。
 cover: /img/covers/closeup.webp
 tags:

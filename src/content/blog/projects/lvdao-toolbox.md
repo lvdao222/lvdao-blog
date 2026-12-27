@@ -3,7 +3,14 @@ title: 滤叨工具箱：只服务一台 OnePlus 13 的内核与刷机工作台
 link: lvdao-toolbox
 catalog: true
 date: 2026-12-07 21:00:00
-updated: 2026-12-17 06:50:00
+updated: 2026-12-26 18:00:00
+history:
+  - date: 2026-12-26 18:00:00
+    note: 内核工坊补充 WSL 自检；精选项目替换为 ReKernel-X，管理路线参数说明同步到原向导。
+  - date: 2026-12-17 06:50:00
+    note: 内核工坊改为直接启动原可视化脚本 build-wizard.ps1，不再生成 config.local.sh，也不再读取或修改 config.sh。
+  - date: 2026-12-14 12:00:00
+    note: 补上 BakaSU / SukiSU Nova / FinaSU 三条管理器路线、staging 产物分区与首次运行设置。
 description: VioletToolBox 的本地 fork：保留 WPF 外壳，把入口收敛到内核构建、刷入与救砖；内核工坊改为直接启动原可视化脚本 build-wizard.ps1，不再读取或修改 config.sh。
 cover: /img/covers/lvdao-toolbox.webp
 tags:
@@ -24,7 +31,7 @@ categories:
 
 ## 这次更新了什么
 
-这次主要把内核工坊的编译入口交还给原脚本，工具箱只保留路径管理和产物查看。
+这一轮把内核工坊的编译入口交还给原脚本，工具箱只保留路径管理和产物查看；随后又补了 WSL 自检和精选项目的收尾。
 
 | 改动 | 现在怎么做 |
 |---|---|
@@ -33,6 +40,8 @@ categories:
 | 功能回到原脚本 | 管理器选择、功能开关、源码同步、签名、清理编译和 dry-run 都由 `build-wizard.ps1` 及其调用的 `wizard.sh` 提供 |
 | 编译独立运行 | 编译在独立控制台窗口运行，关闭工具箱不会中止编译；完成后可以在工坊刷新或打开产物目录 |
 | 自检更新 | 工具自检改为检查 `build-wizard.ps1` 和任意可用 WSL 发行版 |
+| WSL 不再绑死一个发行版 | 检测到 Ubuntu-24.04 或 Ubuntu 时优先显示它，否则选第一个可用发行版；原脚本会自己选择 WSL，设置里不再要求手填发行版 |
+| 精选项目跟上内核变化 | 原来的 Re-Kernel 条目换成 ReKernel-X：它基于 Re:Kernel 二次开发，为墓碑模块补 Binder、Signal 和 Network 内核事件 |
 
 ## 为什么要 fork
 
@@ -59,7 +68,7 @@ categories:
 | 入口 | 作用 |
 |---|---|
 | 总览 | 门禁、真实内核身份、Root / 模块、最近产物 |
-| 设备 | 设备信息、快捷重启、更多重启指令、工具自检 |
+| 设备 | 设备信息、快捷重启、更多重启指令、工具自检；自检只要求存在可用 WSL，不再绑定某个发行版名称 |
 | 内核工坊 | 选脚本目录，启动原 `build-wizard.ps1`，刷新或打开产物目录 |
 | 刷入与救砖 | 选 boot、备份、刷入、刷后自检、救回原厂 boot |
 | 可视刷写 | 分区表、分区备份 / 刷写、OFP / OTA / payload 解包、欧加线刷计划 |
@@ -85,13 +94,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File build-wizard.ps1
 
 BakaSU、SukiSU Nova、FinaSU 都会占用内核树里的 `drivers/kernelsu`，命名空间互斥。可视化脚本会在构建前让你选路线，一次只编一个：
 
-| 管理器 | 传入参数 | 说明 |
+| 原脚本里的管理路线 | 实际交给 `build.sh` 的参数 | 说明 |
 |---|---|---|
-| BakaSU | `--manager bakasu` | 配合 BakaSU 官方 `setup.sh` 和 SUSFS inline |
-| SukiSU Nova | `--manager sukisu` | 配合 `builtin-new` 与 dynamic manager |
-| FinaSU | `--manager finasu` | Tracepoint + SUSFS，需要对应 SELinux policy API |
+| BakaSU | `--manager bakasu` | 使用 BakaSU 驱动；是否启用 SUSFS 以及 hook 后端由原向导和 `config.sh` 决定 |
+| SukiSU Nova | `--manager sukisu` | 使用 `builtin-new` 与 dynamic manager |
+| FinaSU | `--manager finasu` | 使用 FinaSU 驱动；SUSFS、hook 后端和内核兼容补丁以当前构建脚本为准 |
 
-管理器选择、源码同步和清理选项都由原脚本处理。如果复用同一棵源码树，先按管理器说明清理旧驱动，再挂新驱动。
+这些参数是用户在可视化向导里选完后，由原脚本自己传给 `build.sh` 的；工具箱不代选，也不传 `--manager`。管理器选择、源码同步和清理选项都由原脚本处理。如果复用同一棵源码树，先按管理器说明清理旧驱动，再挂新驱动。
 
 ### 门禁和内核身份分开
 
@@ -101,7 +110,7 @@ BakaSU、SukiSU Nova、FinaSU 都会占用内核树里的 `drivers/kernelsu`，�
 - 代号 `sun`（读 `ro.product.board`）
 - 固件 `CPH2653_17.0.0.102`
 
-内核身份则另外取证：`kallsyms` 里的 Re-Kernel 符号、`/proc/config.gz` 的关键配置、`/proc/hmbird_sched`、zram 算法，以及 `boot_a` 的回读哈希。门禁失败就禁止写入；身份不明确只警告，要求二次确认。
+内核身份则另外取证：`kallsyms` 里的 Re-Kernel / ReKernel-X 相关符号、`/proc/config.gz` 的关键配置、`/proc/hmbird_sched`、zram 算法，以及 `boot_a` 的回读哈希。门禁失败就禁止写入；身份不明确只警告，要求二次确认。
 
 ![刷入与救砖：门禁、备份、刷入、自检和刷前体检](/img/posts/lvdao-toolbox/flash.webp)
 

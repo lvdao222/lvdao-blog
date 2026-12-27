@@ -4,6 +4,9 @@ link: oneplus13-a17-kernel-docs
 catalog: true
 date: 2026-12-01 21:00:00
 updated: 2026-12-14 12:00:00
+history:
+  - date: 2026-12-14 12:00:00
+    note: 补充 BakaSU、SukiSU Nova、FinaSU 三条管理器路线，ABI 门禁模块数更新为 1082，并同步 SukiSU 的 BBG 冲突与 FinaSU 验证结果。
 description: OnePlus 13 的 Android 17 自定义内核：BakaSU、SukiSU Nova、FinaSU 三条管理器路线，六个功能真机验证，1082 个厂商模块全过 ABI 门禁。
 cover: /img/covers/g07.webp
 tags:
